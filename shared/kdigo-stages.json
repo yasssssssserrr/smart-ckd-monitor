@@ -1,0 +1,17 @@
+{
+  "description": "KDIGO 2024 GFR categories (eGFR in mL/min/1.73 m2). Test data for both the Java service and the TypeScript app, so their staging rules cannot drift apart.",
+  "cases": [
+    { "egfr": 120, "stage": "G1" },
+    { "egfr": 90, "stage": "G1" },
+    { "egfr": 89.9, "stage": "G2" },
+    { "egfr": 60, "stage": "G2" },
+    { "egfr": 59.9, "stage": "G3a" },
+    { "egfr": 45, "stage": "G3a" },
+    { "egfr": 44.9, "stage": "G3b" },
+    { "egfr": 30, "stage": "G3b" },
+    { "egfr": 29.9, "stage": "G4" },
+    { "egfr": 15, "stage": "G4" },
+    { "egfr": 14.9, "stage": "G5" },
+    { "egfr": 0, "stage": "G5" }
+  ]
+}

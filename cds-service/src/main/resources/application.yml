@@ -1,0 +1,6 @@
+server:
+  port: 8081
+
+ckd:
+  # where the EHR launches the SMART app from a card link; override with CKD_APP_LAUNCH_URL
+  app-launch-url: http://localhost:5173/launch.html
