@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../shared/kdigo-stages.json";
-import { assess, formatEgfr, stageOf, type EgfrReading } from "./ckd";
+import { assess, formatEgfr, monthsBetween, stageOf, timeAgo, type EgfrReading } from "./ckd";
 
 const reading = (value: number, date: string): EgfrReading => ({ value, date });
 
@@ -20,6 +20,21 @@ describe("formatEgfr", () => {
     expect(formatEgfr(23.638868966538634)).toBe("23.6");
     expect(formatEgfr(59.96)).toBe("59.9");
     expect(formatEgfr(45)).toBe("45");
+  });
+});
+
+describe("timeAgo", () => {
+  it("counts whole calendar months", () => {
+    expect(monthsBetween("2026-01-31", "2026-02-28")).toBe(0);
+    expect(monthsBetween("2026-01-31", "2026-03-01")).toBe(1);
+    expect(monthsBetween("1946-10-19", "2026-12-04")).toBe(961);
+  });
+
+  it("says how old a result is", () => {
+    expect(timeAgo("2026-11-20", "2026-12-04")).toBe("less than a month ago");
+    expect(timeAgo("2026-11-04", "2026-12-04")).toBe("1 month ago");
+    expect(timeAgo("2025-01-04", "2026-12-04")).toBe("23 months ago");
+    expect(timeAgo("2021-01-31", "2026-12-04")).toBe("5 years ago");
   });
 });
 

@@ -33,9 +33,12 @@ class EgfrObservationsTest {
 
     @Test
     void usesTheDateAsRecorded() {
-        Observation lateEvening = egfr(50, "2026-01-15T23:30:00+01:00");
+        // 23:30 in New York is already the next day in UTC and in Europe
+        Observation lateEvening = egfr(50, "2026-01-15T23:30:00-05:00");
+        Observation earlyMorning = egfr(50, "2026-01-15T00:30:00+09:00");
 
         assertThat(EgfrObservations.toReading(lateEvening).orElseThrow().date()).isEqualTo(LocalDate.parse("2026-01-15"));
+        assertThat(EgfrObservations.toReading(earlyMorning).orElseThrow().date()).isEqualTo(LocalDate.parse("2026-01-15"));
     }
 
     @Test
@@ -87,6 +90,15 @@ class EgfrObservationsTest {
 
         assertThat(EgfrObservations.toReading(below15)).isEmpty();
         assertThat(EgfrObservations.toReading(above30)).isEmpty();
+    }
+
+    @Test
+    void skipsResultsWithAnImpossibleDateAndKeepsTheRest() {
+        String json = bundle(egfr(40, "2026-01-15"), egfr(41, "2026-01-16"))
+                .replace("2026-01-16", "2026-02-30");
+
+        assertThat(EgfrObservations.fromBundle(json))
+                .containsExactly(new EgfrReading(40, LocalDate.parse("2026-01-15")));
     }
 
     @Test

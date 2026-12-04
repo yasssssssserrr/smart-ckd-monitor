@@ -1,10 +1,10 @@
-import { formatEgfr, type Assessment } from "../ckd";
+import { formatEgfr, timeAgo, today, type Assessment } from "../ckd";
 
 type Severity = "normal" | "info" | "warning" | "critical";
 
 function describe(assessment: Assessment): { severity: Severity; title: string; text: string } {
   const { latest, stage, reducedSince } = assessment;
-  const egfr = `eGFR ${formatEgfr(latest.value)} mL/min/1.73 m² on ${latest.date}`;
+  const egfr = `Latest eGFR ${formatEgfr(latest.value)} mL/min/1.73 m² on ${latest.date} (${timeAgo(latest.date, today())})`;
   if (!assessment.reduced) {
     return { severity: "normal", title: `${stage}: kidney function not reduced`, text: `${egfr}.` };
   }
@@ -26,16 +26,22 @@ function describe(assessment: Assessment): { severity: Severity; title: string; 
 export function StageSummary({ assessment }: { assessment: Assessment | null }) {
   if (!assessment) {
     return (
-      <section className="summary normal">
-        <h2>No eGFR results</h2>
-        <p>This patient has no final eGFR results (LOINC 98979-8, 62238-1 or 33914-3).</p>
+      <section className="summary">
+        <span className="badge none" aria-hidden="true">–</span>
+        <div>
+          <h2>No eGFR results</h2>
+          <p>
+            This patient has no final eGFR results (LOINC 98979-8, 62238-1 or 33914-3) in mL/min/1.73 m², so no stage
+            can be given.
+          </p>
+        </div>
       </section>
     );
   }
   const { severity, title, text } = describe(assessment);
   return (
-    <section className={`summary ${severity}`} aria-live="polite">
-      <span className="badge">{assessment.stage}</span>
+    <section className="summary">
+      <span className={`badge ${severity}`}>{assessment.stage}</span>
       <div>
         <h2>{title}</h2>
         <p>{text}</p>

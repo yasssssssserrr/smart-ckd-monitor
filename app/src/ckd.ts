@@ -48,6 +48,31 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
+/** Whole calendar months from one YYYY-MM-DD date to a later one. */
+export function monthsBetween(from: string, to: string): number {
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  return (ty - fy) * 12 + (tm - fm) - (td < fd ? 1 : 0);
+}
+
+/** How long ago a result was taken, so an old result is not read as current: "3 months ago", "5 years ago". */
+export function timeAgo(date: string, today: string): string {
+  const months = monthsBetween(date, today);
+  if (months < 1) {
+    return "less than a month ago";
+  }
+  if (months < 24) {
+    return months === 1 ? "1 month ago" : `${months} months ago`;
+  }
+  return `${Math.floor(months / 12)} years ago`;
+}
+
+/** Today as YYYY-MM-DD in the user's time zone. */
+export function today(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 export function assess(readings: readonly EgfrReading[]): Assessment | null {
   const newestFirst = [...readings].sort((a, b) => b.date.localeCompare(a.date));
   const latest = newestFirst[0];

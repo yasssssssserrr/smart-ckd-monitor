@@ -3,6 +3,8 @@ package de.ibourk.ckd.fhir;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.model.api.TemporalPrecisionEnum;
 import ca.uhn.fhir.parser.DataFormatException;
+import ca.uhn.fhir.parser.IParser;
+import ca.uhn.fhir.parser.LenientErrorHandler;
 import de.ibourk.ckd.domain.EgfrReading;
 import de.ibourk.ckd.domain.KidneyFunctionAssessment;
 import java.time.LocalDate;
@@ -41,7 +43,9 @@ public final class EgfrObservations {
      * @throws DataFormatException if the JSON is not a FHIR R4 Bundle
      */
     public static List<EgfrReading> fromBundle(String bundleJson) {
-        Bundle bundle = FHIR.newJsonParser().parseResource(Bundle.class, bundleJson);
+        // one malformed value (say an impossible date) must not cost the whole result: it is left empty and skipped
+        IParser parser = FHIR.newJsonParser().setParserErrorHandler(new LenientErrorHandler(false).setErrorOnInvalidValue(false));
+        Bundle bundle = parser.parseResource(Bundle.class, bundleJson);
         return bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Observation.class::isInstance)

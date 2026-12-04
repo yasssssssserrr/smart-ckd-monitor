@@ -1,8 +1,54 @@
+/* Colour roles. Colour means stage or severity; everything else stays ink on paper. */
 :root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --ink: #1b2430;
+  --muted: #56606d;
+  --rule: #dde2e8;
+  --focus: #0f6cbd;
+
+  /* severity of the stage badge, the same order as the CDS cards */
+  --normal: #1f7a3a;
+  --info: #0f6cbd;
+  --warning: #a14f00;
+  --critical: #b3261e;
+  --none: #56606d;
+
+  /* KDIGO GFR category bands behind the trend line */
+  --band-g1: #e7f4ea;
+  --band-g2: #f1f8e4;
+  --band-g3a: #fdf6d8;
+  --band-g3b: #fdebd6;
+  --band-g4: #fbdcd6;
+  --band-g5: #f6c9c3;
+
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #1e293b;
-  background: #f8fafc;
   line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14181d;
+    --ink: #e6e9ed;
+    --muted: #a3acb7;
+    --rule: #2f3640;
+    --focus: #7cb8f0;
+
+    --normal: #2e8b4a;
+    --info: #2f78c4;
+    --warning: #b0620a;
+    --critical: #c4372d;
+    --none: #5f6975;
+
+    --band-g1: #17261c;
+    --band-g2: #1d2718;
+    --band-g3a: #2a2714;
+    --band-g3b: #2e2214;
+    --band-g4: #331b18;
+    --band-g5: #3d1714;
+  }
 }
 
 body {
@@ -10,7 +56,7 @@ body {
 }
 
 main {
-  max-width: 860px;
+  max-width: 880px;
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
@@ -26,7 +72,16 @@ h1 {
 }
 
 h2 {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 4px 0 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .status {
@@ -37,92 +92,125 @@ h2 {
 
 .patient {
   padding-bottom: 16px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--rule);
 }
 
-.patient p {
-  margin: 4px 0 0;
-  color: #475569;
+.patient p,
+.unit,
+.source {
+  color: var(--muted);
 }
 
+/* summary: the stage badge carries the colour, the text carries the meaning */
 .summary {
   display: flex;
   gap: 16px;
   align-items: flex-start;
-  margin: 24px 0;
-  padding: 16px;
-  border-left: 6px solid;
-  border-radius: 6px;
-  background: #fff;
-}
-
-.summary p {
-  margin: 4px 0 0;
+  margin: 24px 0 32px;
 }
 
 .badge {
   flex: none;
-  min-width: 3.5rem;
-  padding: 6px 10px;
+  min-width: 4rem;
+  padding: 8px 10px;
   border-radius: 6px;
   color: #fff;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.2;
   text-align: center;
 }
 
-.summary.normal {
-  border-color: #15803d;
+.badge.normal {
+  background: var(--normal);
 }
-.summary.normal .badge {
-  background: #15803d;
+.badge.info {
+  background: var(--info);
 }
-.summary.info {
-  border-color: #0f6cbd;
+.badge.warning {
+  background: var(--warning);
 }
-.summary.info .badge {
-  background: #0f6cbd;
+.badge.critical {
+  background: var(--critical);
 }
-.summary.warning {
-  border-color: #b45309;
-}
-.summary.warning .badge {
-  background: #b45309;
-}
-.summary.critical {
-  border-color: #b91c1c;
-}
-.summary.critical .badge {
-  background: #b91c1c;
+.badge.none {
+  background: var(--none);
 }
 
-.trend {
-  padding: 16px;
-  border-radius: 6px;
-  background: #fff;
-}
-
+/* trend chart */
 .chart {
   margin-top: 12px;
 }
 
+.band path,
+.band rect {
+  stroke: none;
+}
+.band-g1 path { fill: var(--band-g1); }
+.band-g2 path { fill: var(--band-g2); }
+.band-g3a path { fill: var(--band-g3a); }
+.band-g3b path { fill: var(--band-g3b); }
+.band-g4 path { fill: var(--band-g4); }
+.band-g5 path { fill: var(--band-g5); }
+
+.band-label,
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted);
+  font-size: 0.8rem;
+}
+
+.recharts-cartesian-grid line,
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--rule);
+}
+
+.recharts-line-curve {
+  stroke: var(--ink);
+}
+
+.recharts-line-dot {
+  stroke: var(--ink);
+  fill: var(--paper);
+}
+
+.recharts-default-tooltip {
+  background: var(--paper) !important;
+  border-color: var(--rule) !important;
+}
+
+/* results table */
 details {
-  margin-top: 12px;
+  margin-top: 16px;
+}
+
+summary {
+  cursor: pointer;
+  padding: 4px 0;
 }
 
 table {
   margin-top: 8px;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
-  padding: 4px 16px 4px 0;
+  padding: 4px 24px 4px 0;
   text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+
+th {
+  font-weight: 600;
+}
+
+.number {
+  text-align: right;
 }
 
 .source {
-  margin-top: 24px;
-  color: #64748b;
+  margin-top: 32px;
   font-size: 0.85rem;
 }
