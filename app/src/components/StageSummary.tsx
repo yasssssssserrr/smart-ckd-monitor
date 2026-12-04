@@ -1,25 +1,41 @@
-import { formatEgfr, timeAgo, today, type Assessment } from "../ckd";
+import { formatValue, timeAgo, today, type Assessment, type Risk } from "../ckd";
 
 type Severity = "normal" | "info" | "warning" | "critical";
 
+/** The same severity the CDS card gives, from the heat map risk. */
+const SEVERITY: Record<Risk, Severity> = { low: "info", moderate: "info", high: "warning", "very high": "critical" };
+
 function describe(assessment: Assessment): { severity: Severity; title: string; text: string } {
-  const { latest, stage, reducedSince } = assessment;
-  const egfr = `Latest eGFR ${formatEgfr(latest.value)} mL/min/1.73 m² on ${latest.date} (${timeAgo(latest.date, today())})`;
-  if (!assessment.reduced) {
-    return { severity: "normal", title: `${stage}: kidney function not reduced`, text: `${egfr}.` };
+  const { latestEgfr, latestUacr, stage, albuminuria, reducedSince, albuminuriaSince, risk } = assessment;
+  const now = today();
+  const egfr = `Latest eGFR ${formatValue(latestEgfr.value)} mL/min/1.73 m² on ${latestEgfr.date} (${timeAgo(latestEgfr.date, now)})`;
+  const uacr = latestUacr
+    ? `latest UACR ${formatValue(latestUacr.value)} mg/g on ${latestUacr.date} (${timeAgo(latestUacr.date, now)})`
+    : "albuminuria not measured: order a urine albumin-to-creatinine ratio to complete staging";
+  const results = `${egfr}; ${uacr}.`;
+  const category = albuminuria ? `${stage} ${albuminuria}` : stage;
+
+  if (!assessment.reduced && !assessment.albuminuric) {
+    return { severity: "normal", title: `${category}: no marker of kidney disease`, text: results };
   }
   if (!assessment.chronic) {
+    const marker = assessment.reduced ? "reduced eGFR" : "albuminuria";
     return {
       severity: "info",
-      title: `${stage}: reduced eGFR, not yet confirmed`,
-      text: `${egfr}. CKD requires reduced kidney function for more than 3 months: repeat eGFR within 3 months.`,
+      title: `${category}: ${marker}, not yet confirmed`,
+      text: `${results} CKD requires a marker that lasts more than 3 months: repeat within 3 months.`,
     };
   }
-  const severe = stage === "G4" || stage === "G5";
+  const since = [
+    reducedSince && `eGFR below 60 since ${reducedSince}`,
+    albuminuriaSince && `UACR 30 mg/g or more since ${albuminuriaSince}`,
+  ].filter(Boolean).join("; ");
+  const referral = stage === "G4" || stage === "G5" || albuminuria === "A3" ? " Consider referral to nephrology." : "";
   return {
-    severity: severe ? "critical" : "warning",
-    title: `Chronic kidney disease ${stage}`,
-    text: `${egfr}, below 60 since ${reducedSince}.${severe ? " Consider referral to nephrology." : ""}`,
+    severity: SEVERITY[risk],
+    title: `Chronic kidney disease ${category}: ${risk} risk`,
+    // both clauses start with a unit name (eGFR, UACR), which keeps its own case
+    text: `${results} ${since}.${referral}`,
   };
 }
 
@@ -41,7 +57,10 @@ export function StageSummary({ assessment }: { assessment: Assessment | null }) 
   const { severity, title, text } = describe(assessment);
   return (
     <section className="summary">
-      <span className={`badge ${severity}`}>{assessment.stage}</span>
+      <span className={`badge ${severity}`}>
+        {assessment.stage}
+        {assessment.albuminuria && <span className="badge-albuminuria">{assessment.albuminuria}</span>}
+      </span>
       <div>
         <h2>{title}</h2>
         <p>{text}</p>

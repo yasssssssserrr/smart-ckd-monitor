@@ -2,18 +2,43 @@
 
 [![CI](https://github.com/yasssssssserrr/smart-ckd-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/yasssssssserrr/smart-ckd-monitor/actions/workflows/ci.yml)
 
-Helps clinicians notice reduced kidney function. An EHR integrates it through two HL7 standards:
+Helps clinicians notice chronic kidney disease and act on it. An EHR integrates it through two HL7 standards:
 
 | Part | Standard | What it does |
 |---|---|---|
-| [`cds-service/`](cds-service) | CDS Hooks 2.0 | Called when a patient chart is opened (`patient-view`). Returns a card when eGFR is reduced, with a link that launches the app |
-| [`app/`](app) | SMART App Launch 2 | Launched from the EHR for a patient. Shows the CKD stage and the eGFR trend |
+| [`cds-service/`](cds-service) | CDS Hooks 2.0 | `patient-view`: stages CKD from eGFR and albuminuria and returns a card with one-click orders (repeat creatinine, UACR, nephrology referral). `order-select`: flags metformin and NSAID orders that the latest eGFR rules out or limits, and offers to remove them |
+| [`app/`](app) | SMART App Launch 2 | Launched from the EHR for a patient. Shows the CKD stage, the KDIGO heat map and the eGFR trend |
 
-Both apply the KDIGO 2024 rules: GFR category G1–G5 from the latest eGFR, and CKD only when eGFR has stayed below 60 for at least 90 days. Normal eGFR gets no card. The [architecture document](docs/ARCHITECTURE.md) explains the rules, the launch and hook flows, and the design decisions.
+Both apply the KDIGO 2024 rules: GFR category G1–G5 from the latest eGFR, albuminuria category A1–A3 from the latest urine albumin-to-creatinine ratio (UACR), the risk of progression from the KDIGO heat map, and CKD only when a marker has lasted at least 90 days. Results without a CKD marker get no card. The [architecture document](docs/ARCHITECTURE.md) explains the rules, the launch and hook flows, and the design decisions.
 
 **Stack:** Java 17, Spring Boot 4, HAPI FHIR (R4) · React 19, TypeScript, Vite, fhirclient.js, Recharts
 
-## Run it
+![The app for a sandbox patient: CKD G4 A2, the KDIGO heat map with the patient's cell outlined, and the eGFR trend shaded by GFR category](docs/screenshots/app.png)
+
+The card in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org), with a suggestion that drafts a nephrology referral:
+
+![The CDS Hooks sandbox showing a critical card "CKD G4 A2: very high risk" with a "Refer to nephrology" button](docs/screenshots/cds-hooks-sandbox.png)
+
+## Run it with Docker
+
+```bash
+docker compose up --build
+```
+
+This starts the app on <http://localhost:5173>, the CDS service on <http://localhost:8081/cds-services>, and a local [HAPI FHIR](https://hapifhir.io) R4 server on <http://localhost:8080/fhir>, seeded with six synthetic patients ([`docker/seed/seed.mjs`](docker/seed/seed.mjs)). The FHIR server is open (no login), so the app launches against it directly:
+
+<http://localhost:5173/launch.html?iss=http://localhost:8080/fhir&patientId=ckd-g4-a3>
+
+| Patient id | Results |
+|---|---|
+| `ckd-g3b-a2` | chronic G3b A2: very high risk |
+| `ckd-g4-a3` | chronic G4 A3: very high risk, nephrology referral |
+| `ckd-g3a-no-uacr` | chronic G3a, albuminuria never measured: the card proposes a UACR |
+| `ckd-new-reduced` | first reduced eGFR: repeat to confirm |
+| `ckd-g2-a2` | albuminuria with normal eGFR: G2 A2 |
+| `ckd-normal` | no CKD marker: no card |
+
+## Run it from source
 
 You need Java 17+ and Node.js 22.12+.
 
@@ -25,14 +50,14 @@ cd cds-service && ./mvnw spring-boot:run
 cd app && npm install && npm run dev
 ```
 
-**Launch the app:** open the [SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=http%3A%2F%2Flocalhost%3A5173%2Flaunch.html), choose a patient and press *Launch*. Patient `7099b4c5-6f47-4293-9690-f2afb23b9dd6` has chronic CKD G4 in the sandbox data.
+**Launch the app:** open the [SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=http%3A%2F%2Flocalhost%3A5173%2Flaunch.html), choose a patient and press *Launch*. Patient `7099b4c5-6f47-4293-9690-f2afb23b9dd6` has chronic CKD G4 A2 in the sandbox data.
 
 **Call the CDS service:** in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org), add the discovery endpoint `http://localhost:8081/cds-services` and open a patient. Or send a request yourself:
 
 ```bash
 curl http://localhost:8081/cds-services                      # discovery
 curl -X POST http://localhost:8081/cds-services/ckd-egfr \
-     -H "Content-Type: application/json" -d @request.json    # patient-view with prefetch.egfr
+     -H "Content-Type: application/json" -d @request.json    # patient-view with prefetch.egfr and prefetch.uacr
 ```
 
 ### Configuration
@@ -45,17 +70,18 @@ curl -X POST http://localhost:8081/cds-services/ckd-egfr \
 ## Tests
 
 ```bash
-cd cds-service && ./mvnw verify   # domain rules, FHIR parsing, cards, HTTP endpoints
+cd cds-service && ./mvnw verify   # domain rules, FHIR parsing, renal dosing, cards, HTTP endpoints
 cd app && npm test                # domain rules, FHIR parsing
 ```
 
-The eGFR stage boundaries are test data in [`shared/kdigo-stages.json`](shared/kdigo-stages.json), and both test suites run against it, so the Java and TypeScript rules cannot drift apart. CI runs both suites and builds the app on every push.
+The KDIGO boundaries and the heat map are test data in [`shared/kdigo-stages.json`](shared/kdigo-stages.json), and both test suites run against it, so the Java and TypeScript rules cannot drift apart. CI runs both suites, builds the app, and runs the Docker Compose setup end to end: it seeds HAPI FHIR and checks the card the containerised service returns for a seeded patient.
 
 ## Limits
 
 - **Not for real patient data yet.** The service does not verify the JWT that EHRs sign CDS Hooks requests with (see the [roadmap](docs/ARCHITECTURE.md#roadmap)).
-- Only eGFR results with LOINC 98979-8, 62238-1 or 33914-3 and the UCUM unit `mL/min/{1.73_m2}` count. Some sandbox patients have values in `mL/min`, which are not normalised to body surface, so they are skipped rather than guessed.
-- The service looks at the newest 50 eGFR results from the prefetch; the app reads all of them.
+- eGFR counts with LOINC 98979-8, 62238-1 or 33914-3 in UCUM `mL/min/{1.73_m2}`; UACR with LOINC 9318-7 or 14959-1 in `mg/g`. Values in other units (`mL/min`, `mg/mmol`) are skipped rather than converted or guessed.
+- The medication check matches ingredient names in the order text (metformin and common NSAIDs), not RxNorm codes.
+- The service looks at the newest 50 results of each test from the prefetch; the app reads all of them.
 - Clinical decision support for demonstration. It does not replace clinical judgement.
 
 ## License

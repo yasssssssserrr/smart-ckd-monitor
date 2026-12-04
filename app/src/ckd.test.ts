@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../shared/kdigo-stages.json";
-import { assess, formatEgfr, monthsBetween, stageOf, timeAgo, type EgfrReading } from "./ckd";
+import {
+  albuminuriaOf,
+  ALBUMINURIA,
+  assess,
+  formatValue,
+  monthsBetween,
+  riskOf,
+  stageOf,
+  STAGES,
+  timeAgo,
+  type Albuminuria,
+  type Reading,
+  type Stage,
+} from "./ckd";
 
-const reading = (value: number, date: string): EgfrReading => ({ value, date });
+const reading = (value: number, date: string): Reading => ({ value, date });
 
 describe("stageOf", () => {
   // the same cases the CDS service's Java tests use
@@ -15,11 +28,31 @@ describe("stageOf", () => {
   });
 });
 
-describe("formatEgfr", () => {
+describe("albuminuriaOf", () => {
+  it.each(fixture.albuminuria)("categorises UACR $uacr mg/g as $stage", ({ uacr, stage }) => {
+    expect(albuminuriaOf(uacr)).toBe(stage);
+  });
+
+  it("rejects negative UACR", () => {
+    expect(() => albuminuriaOf(-1)).toThrow(RangeError);
+  });
+});
+
+describe("riskOf", () => {
+  it.each(fixture.heatMap)("reads $g $a as $risk risk", ({ g, a, risk }) => {
+    expect(riskOf(g as Stage, a as Albuminuria)).toBe(risk);
+  });
+
+  it("has a fixture case for every cell", () => {
+    expect(fixture.heatMap).toHaveLength(STAGES.length * ALBUMINURIA.length);
+  });
+});
+
+describe("formatValue", () => {
   it("cuts to one decimal so the shown value keeps its stage", () => {
-    expect(formatEgfr(23.638868966538634)).toBe("23.6");
-    expect(formatEgfr(59.96)).toBe("59.9");
-    expect(formatEgfr(45)).toBe("45");
+    expect(formatValue(23.638868966538634)).toBe("23.6");
+    expect(formatValue(59.96)).toBe("59.9");
+    expect(formatValue(45)).toBe("45");
   });
 });
 
@@ -45,7 +78,7 @@ describe("assess", () => {
 
   it("uses the latest reading whatever the order", () => {
     const assessment = assess([reading(40, "2026-03-01"), reading(95, "2025-01-01")]);
-    expect(assessment?.latest.value).toBe(40);
+    expect(assessment?.latestEgfr.value).toBe(40);
     expect(assessment?.stage).toBe("G3b");
   });
 
@@ -62,5 +95,20 @@ describe("assess", () => {
   it("restarts the count after a normal reading", () => {
     const assessment = assess([reading(50, "2025-01-01"), reading(70, "2025-12-01"), reading(50, "2026-01-01")]);
     expect(assessment).toMatchObject({ reduced: true, chronic: false, reducedSince: "2026-01-01" });
+  });
+
+  it("counts albuminuria lasting 90 days as CKD with normal eGFR", () => {
+    const assessment = assess([reading(85, "2026-04-01")], [reading(45, "2026-01-01"), reading(60, "2026-04-01")]);
+    expect(assessment).toMatchObject({ reduced: false, albuminuria: "A2", albuminuric: true, chronic: true, risk: "moderate" });
+  });
+
+  it("uses the A1 column without a UACR, and the latest UACR with one", () => {
+    expect(assess([reading(40, "2026-01-01")])).toMatchObject({ latestUacr: null, albuminuria: null, risk: "high" });
+    expect(assess([reading(40, "2026-01-01")], [reading(450, "2026-01-01")])?.risk).toBe("very high");
+  });
+
+  it("treats a normal latest UACR as no marker", () => {
+    const assessment = assess([reading(85, "2026-04-01")], [reading(45, "2025-01-01"), reading(12, "2026-04-01")]);
+    expect(assessment).toMatchObject({ albuminuria: "A1", albuminuric: false, chronic: false });
   });
 });

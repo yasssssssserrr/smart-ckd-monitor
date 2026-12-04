@@ -1,5 +1,5 @@
 {
-  "description": "KDIGO 2024 GFR categories (eGFR in mL/min/1.73 m2). Test data for both the Java service and the TypeScript app, so their staging rules cannot drift apart.",
+  "description": "KDIGO 2024 CKD classification. Test data for both the Java service and the TypeScript app, so their rules cannot drift apart. eGFR in mL/min/1.73 m2, UACR in mg/g.",
   "cases": [
     { "egfr": 120, "stage": "G1" },
     { "egfr": 90, "stage": "G1" },
@@ -13,5 +13,33 @@
     { "egfr": 15, "stage": "G4" },
     { "egfr": 14.9, "stage": "G5" },
     { "egfr": 0, "stage": "G5" }
+  ],
+  "albuminuria": [
+    { "uacr": 0, "stage": "A1" },
+    { "uacr": 29.9, "stage": "A1" },
+    { "uacr": 30, "stage": "A2" },
+    { "uacr": 300, "stage": "A2" },
+    { "uacr": 300.1, "stage": "A3" },
+    { "uacr": 1500, "stage": "A3" }
+  ],
+  "heatMap": [
+    { "g": "G1", "a": "A1", "risk": "low" },
+    { "g": "G1", "a": "A2", "risk": "moderate" },
+    { "g": "G1", "a": "A3", "risk": "high" },
+    { "g": "G2", "a": "A1", "risk": "low" },
+    { "g": "G2", "a": "A2", "risk": "moderate" },
+    { "g": "G2", "a": "A3", "risk": "high" },
+    { "g": "G3a", "a": "A1", "risk": "moderate" },
+    { "g": "G3a", "a": "A2", "risk": "high" },
+    { "g": "G3a", "a": "A3", "risk": "very high" },
+    { "g": "G3b", "a": "A1", "risk": "high" },
+    { "g": "G3b", "a": "A2", "risk": "very high" },
+    { "g": "G3b", "a": "A3", "risk": "very high" },
+    { "g": "G4", "a": "A1", "risk": "very high" },
+    { "g": "G4", "a": "A2", "risk": "very high" },
+    { "g": "G4", "a": "A3", "risk": "very high" },
+    { "g": "G5", "a": "A1", "risk": "very high" },
+    { "g": "G5", "a": "A2", "risk": "very high" },
+    { "g": "G5", "a": "A3", "risk": "very high" }
   ]
 }

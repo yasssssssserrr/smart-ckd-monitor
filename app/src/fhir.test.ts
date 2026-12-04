@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   displayName,
-  EGFR_CODES,
+  EGFR,
   patientDetails,
   readingsFrom,
   toReading,
+  UACR,
   type Observation,
   type Patient,
 } from "./fhir";
@@ -22,7 +23,7 @@ function egfr(value: number, date: string | undefined, changes: Partial<Observat
 
 describe("toReading", () => {
   it("reads final eGFR results with all three LOINC codes", () => {
-    for (const code of EGFR_CODES) {
+    for (const code of EGFR.codes) {
       const observation = egfr(42.5, "2026-01-15", { code: { coding: [{ system: "http://loinc.org", code }] } });
       expect(toReading(observation)).toEqual({ value: 42.5, date: "2026-01-15" });
     }
@@ -62,6 +63,23 @@ describe("readingsFrom", () => {
     expect(readingsFrom([outcome, egfr(42, "2026-01-15"), withoutCode])).toEqual([
       { value: 42, date: "2026-01-15" },
     ]);
+  });
+
+  it("reads UACR in mg/g and keeps each test apart", () => {
+    const uacr = egfr(120, "2026-01-15", {
+      code: { coding: [{ system: "http://loinc.org", code: "9318-7" }] },
+      valueQuantity: { value: 120, system: "http://unitsofmeasure.org", code: "mg/g" },
+    });
+    expect(readingsFrom([uacr, egfr(42, "2026-01-15")], UACR)).toEqual([{ value: 120, date: "2026-01-15" }]);
+    expect(readingsFrom([uacr, egfr(42, "2026-01-15")], EGFR)).toEqual([{ value: 42, date: "2026-01-15" }]);
+  });
+
+  it("skips UACR in mg/mmol or given as a bound", () => {
+    const uacr = (quantity: Observation["valueQuantity"]) =>
+      egfr(0, "2026-01-15", { code: { coding: [{ system: "http://loinc.org", code: "14959-1" }] }, valueQuantity: quantity });
+    expect(toReading(uacr({ value: 3.4, system: "http://unitsofmeasure.org", code: "mg/mmol" }), UACR)).toBeNull();
+    expect(toReading(uacr({ value: 30, comparator: "<", system: "http://unitsofmeasure.org", code: "mg/g" }), UACR)).toBeNull();
+    expect(toReading(uacr({ value: 300, comparator: ">", system: "http://unitsofmeasure.org", code: "mg/g" }), UACR)).toBeNull();
   });
 });
 

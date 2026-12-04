@@ -2,17 +2,21 @@ import FHIR from "fhirclient/browser";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { loadEgfr, type Patient } from "./fhir";
+import { EGFR, loadReadings, UACR, type Patient } from "./fhir";
 import "./styles.css";
 
 const root = createRoot(document.getElementById("root")!);
 
 async function start() {
   const client = await FHIR.oauth2.ready();
-  const [patient, readings] = await Promise.all([client.patient.read() as Promise<Patient>, loadEgfr(client)]);
+  const [patient, egfr, uacr] = await Promise.all([
+    client.patient.read() as Promise<Patient>,
+    loadReadings(client, EGFR),
+    loadReadings(client, UACR),
+  ]);
   root.render(
     <StrictMode>
-      <App patient={patient} readings={readings} />
+      <App patient={patient} egfr={egfr} uacr={uacr} />
     </StrictMode>,
   );
 }

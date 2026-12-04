@@ -1,0 +1,37 @@
+# docker compose up --build
+#   app          http://localhost:5173  (SMART app)
+#   cds-service  http://localhost:8081/cds-services
+#   fhir         http://localhost:8080/fhir  (HAPI FHIR R4, open, seeded with synthetic CKD patients)
+name: smart-ckd-monitor
+
+services:
+  fhir:
+    image: hapiproject/hapi:v9.0.0-1
+    ports:
+      - "8080:8080"
+
+  seed:
+    image: node:24-alpine
+    command: ["node", "/seed/seed.mjs"]
+    environment:
+      FHIR_BASE: http://fhir:8080/fhir
+    volumes:
+      - ./docker/seed:/seed:ro
+    depends_on:
+      - fhir
+
+  cds-service:
+    build:
+      context: .
+      dockerfile: cds-service/Dockerfile
+    environment:
+      CKD_APP_LAUNCH_URL: http://localhost:5173/launch.html
+    ports:
+      - "8081:8081"
+
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    ports:
+      - "5173:80"

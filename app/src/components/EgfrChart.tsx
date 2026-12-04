@@ -1,5 +1,5 @@
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatEgfr, stageOf, type EgfrReading, type Stage } from "../ckd";
+import { formatValue, stageOf, type Reading, type Stage } from "../ckd";
 
 /** KDIGO GFR categories as bands behind the line, so each reading shows its stage. */
 const BANDS: ReadonlyArray<{ stage: Stage; from: number; to: number | null }> = [
@@ -14,7 +14,7 @@ const BANDS: ReadonlyArray<{ stage: Stage; from: number; to: number | null }> = 
 const formatDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 /** eGFR over time, oldest first; the table below the chart gives the same values as text. */
-export function EgfrChart({ readings }: { readings: EgfrReading[] }) {
+export function EgfrChart({ readings }: { readings: Reading[] }) {
   const data = readings.map((reading) => ({ time: Date.parse(reading.date), value: reading.value }));
   const top = Math.max(120, Math.ceil(Math.max(...readings.map((r) => r.value)) / 10) * 10);
   return (
@@ -43,7 +43,7 @@ export function EgfrChart({ readings }: { readings: EgfrReading[] }) {
             <CartesianGrid vertical={false} strokeDasharray="2 4" />
             <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={formatDate} />
             <YAxis domain={[0, top]} ticks={[0, 15, 30, 45, 60, 90, top]} width={40} />
-            <Tooltip labelFormatter={(time) => formatDate(Number(time))} formatter={(value) => [formatEgfr(Number(value)), "eGFR"]} />
+            <Tooltip labelFormatter={(time) => formatDate(Number(time))} formatter={(value) => [formatValue(Number(value)), "eGFR"]} />
             <Line type="linear" dataKey="value" strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
@@ -62,7 +62,7 @@ export function EgfrChart({ readings }: { readings: EgfrReading[] }) {
             {[...readings].reverse().map((reading, index) => (
               <tr key={`${reading.date}-${index}`}>
                 <td>{reading.date}</td>
-                <td className="number">{formatEgfr(reading.value)}</td>
+                <td className="number">{formatValue(reading.value)}</td>
                 <td>{stageOf(reading.value)}</td>
               </tr>
             ))}

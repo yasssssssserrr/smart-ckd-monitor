@@ -1,5 +1,5 @@
 import type Client from "fhirclient/Client";
-import { monthsBetween, REDUCED_BELOW, type EgfrReading } from "./ckd";
+import { monthsBetween, REDUCED_BELOW, type Reading } from "./ckd";
 
 // Only the FHIR R4 fields the app reads.
 interface Coding {
@@ -24,27 +24,42 @@ export interface Patient {
 }
 
 export const LOINC = "http://loinc.org";
+
+/** A lab test the app reads: its LOINC codes, its UCUM unit, and the lowest lower bound that can stand for the value. */
+export interface LabTest {
+  codes: readonly string[];
+  unit: string;
+  /** "> 60" proves eGFR is not reduced, so it counts as 60; null: no bound is accepted. */
+  lowerBoundFrom: number | null;
+}
+
 /** CKD-EPI 2021, CKD-EPI, and MDRD (discouraged by LOINC, still common in test data). */
-export const EGFR_CODES = ["98979-8", "62238-1", "33914-3"];
+export const EGFR: LabTest = {
+  codes: ["98979-8", "62238-1", "33914-3"],
+  unit: "mL/min/{1.73_m2}",
+  lowerBoundFrom: REDUCED_BELOW,
+};
+
+/** Albumin/Creatinine and Microalbumin/Creatinine [Mass Ratio] in Urine. */
+export const UACR: LabTest = { codes: ["9318-7", "14959-1"], unit: "mg/g", lowerBoundFrom: null };
 
 const UCUM = "http://unitsofmeasure.org";
-const EGFR_UNIT = "mL/min/{1.73_m2}";
 const RESULT_STATUSES = ["final", "amended", "corrected"];
 const DAY_PRECISION = /^\d{4}-\d{2}-\d{2}/;
 
-/** The reading, if the Observation is a final eGFR result with a UCUM value and a date to the day. */
-export function toReading(observation: Observation): EgfrReading | null {
+/** The reading, if the Observation is a final result of the test, in its UCUM unit, with a date to the day. */
+export function toReading(observation: Observation, test: LabTest = EGFR): Reading | null {
   const quantity = observation.valueQuantity;
   const date = observation.effectiveDateTime;
-  const isEgfr = observation.code?.coding?.some((c) => c.system === LOINC && EGFR_CODES.includes(c.code ?? ""));
+  const isTest = observation.code?.coding?.some((c) => c.system === LOINC && test.codes.includes(c.code ?? ""));
   if (
     !RESULT_STATUSES.includes(observation.status) ||
-    !isEgfr ||
+    !isTest ||
     quantity?.system !== UCUM ||
-    quantity.code !== EGFR_UNIT ||
+    quantity.code !== test.unit ||
     typeof quantity.value !== "number" ||
     quantity.value < 0 ||
-    !isExactOrNotReduced(quantity.comparator, quantity.value) ||
+    !acceptsComparator(test, quantity.comparator, quantity.value) ||
     !date ||
     !DAY_PRECISION.test(date) ||
     !isRealDay(date.slice(0, 10))
@@ -61,20 +76,20 @@ function isRealDay(day: string): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === day;
 }
 
-/** eGFR readings from search results; entries that are not Observations (an OperationOutcome) are skipped. */
-export function readingsFrom(resources: ReadonlyArray<{ resourceType?: string }>): EgfrReading[] {
+/** Readings of one test from search results; entries that are not Observations (an OperationOutcome) are skipped. */
+export function readingsFrom(resources: ReadonlyArray<{ resourceType?: string }>, test: LabTest = EGFR): Reading[] {
   return resources
     .filter((resource): resource is Observation => resource.resourceType === "Observation")
-    .map(toReading)
+    .map((observation) => toReading(observation, test))
     .filter((reading) => reading !== null);
 }
 
-/** "> 60" proves eGFR is not reduced, so it counts as 60; any other comparator leaves the value unknown. */
-function isExactOrNotReduced(comparator: string | undefined, value: number): boolean {
+/** An exact value, or a lower bound the test accepts; any other comparator leaves the value unknown. */
+function acceptsComparator(test: LabTest, comparator: string | undefined, value: number): boolean {
   if (comparator === undefined) {
     return true;
   }
-  return (comparator === ">" || comparator === ">=") && value >= REDUCED_BELOW;
+  return test.lowerBoundFrom !== null && (comparator === ">" || comparator === ">=") && value >= test.lowerBoundFrom;
 }
 
 export function displayName(patient: Patient): string {
@@ -98,12 +113,12 @@ export function patientDetails(patient: Patient, today: string): string {
   return [gender && gender.charAt(0).toUpperCase() + gender.slice(1), born].filter(Boolean).join(", ");
 }
 
-/** All eGFR results of the patient in context. */
-export async function loadEgfr(client: Client): Promise<EgfrReading[]> {
-  const codes = EGFR_CODES.map((code) => `${LOINC}|${code}`).join(",");
+/** All results of one test for the patient in context. */
+export async function loadReadings(client: Client, test: LabTest): Promise<Reading[]> {
+  const codes = test.codes.map((code) => `${LOINC}|${code}`).join(",");
   const resources = await client.patient.request<Array<{ resourceType?: string }>>(
     `Observation?code=${encodeURIComponent(codes)}&_sort=-date&_count=100`,
     { pageLimit: 0, flat: true },
   );
-  return readingsFrom(resources);
+  return readingsFrom(resources, test);
 }

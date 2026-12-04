@@ -4,8 +4,8 @@ SMART CKD Monitor helps a clinician notice reduced kidney function. It has two i
 
 | Part | Standard | What it does |
 |---|---|---|
-| **CKD app** (`app/`) | SMART App Launch 2.x | Launched from the EHR in the context of a patient; shows the eGFR trend and the CKD stage |
-| **CDS service** (`cds-service/`) | CDS Hooks 2.0 | Called by the EHR when a patient chart is opened (`patient-view`); returns a card when eGFR is reduced, with a link that launches the app |
+| **CKD app** (`app/`) | SMART App Launch 2.x | Launched from the EHR in the context of a patient; shows the CKD stage, the KDIGO heat map and the eGFR trend |
+| **CDS service** (`cds-service/`) | CDS Hooks 2.0 | `patient-view`: a card with suggested orders when a CKD marker is present. `order-select`: a card when a selected metformin or NSAID order does not suit the latest eGFR |
 
 Neither part stores data. Both read FHIR R4 data owned by the EHR.
 
@@ -14,19 +14,35 @@ Neither part stores data. Both read FHIR R4 data owned by the EHR.
 Both parts apply the same rules, from KDIGO 2024 (*Clinical Practice Guideline for the Evaluation and Management of CKD*):
 
 - **GFR category** from the latest eGFR in mL/min/1.73 m²: G1 ≥ 90, G2 60–89, G3a 45–59, G3b 30–44, G4 15–29, G5 < 15.
-- **Chronicity**: CKD requires reduced kidney function for more than 3 months. The service counts back from the latest reading through the consecutive readings below 60; if the oldest of them is at least 90 days before the latest, the reduction is chronic.
-- **Which observations count**: final, amended or corrected Observations with LOINC [98979-8](https://loinc.org/98979-8) (CKD-EPI 2021), [62238-1](https://loinc.org/62238-1) (CKD-EPI) or [33914-3](https://loinc.org/33914-3) (MDRD, discouraged by LOINC but still common in test data), a `valueQuantity` in UCUM `mL/min/{1.73_m2}` and an effective date to the day. Labs often report "> 60" or "> 90": a lower bound of at least 60 proves eGFR is not reduced, so it counts as that value; any other comparator leaves the value unknown. Anything else is ignored rather than guessed.
+- **Albuminuria category** from the latest UACR in mg/g: A1 < 30, A2 30–300, A3 > 300.
+- **Chronicity**: CKD requires a marker of kidney damage for more than 3 months: eGFR below 60, or UACR of 30 mg/g or more. For each marker the code counts back from the latest reading through the consecutive abnormal readings; if the oldest of them is at least 90 days before the latest, the marker is chronic.
+- **Risk** from the KDIGO heat map (GFR category × albuminuria category): low, moderate, high or very high. Without a UACR the risk is read from the A1 column, the lowest the eGFR alone supports, and the card proposes a UACR to complete the staging.
+- **Which observations count**: final, amended or corrected Observations with an effective date to the day and
+  - eGFR: LOINC [98979-8](https://loinc.org/98979-8) (CKD-EPI 2021), [62238-1](https://loinc.org/62238-1) (CKD-EPI) or [33914-3](https://loinc.org/33914-3) (MDRD, discouraged by LOINC but still common in test data), UCUM `mL/min/{1.73_m2}`. Labs often report "> 60" or "> 90": a lower bound of at least 60 proves eGFR is not reduced, so it counts as that value.
+  - UACR: LOINC [9318-7](https://loinc.org/9318-7) or [14959-1](https://loinc.org/14959-1), UCUM `mg/g`, no comparator.
 
-| Latest eGFR | Chronic | Card |
+  Anything else is ignored rather than guessed.
+
+| Results | Card (`patient-view`) | Suggestions |
 |---|---|---|
-| ≥ 60 | – | none (no alert fatigue for normal values) |
-| < 60 | no | `info`: reduced eGFR, repeat within 3 months to confirm |
-| 45–59 or 30–44 | yes | `warning`: CKD G3a / G3b |
-| < 30 | yes | `critical`: CKD G4 / G5 |
+| no marker | none (no alert fatigue for normal values) | – |
+| a marker, not yet 90 days | `info`: repeat within 3 months to confirm | serum creatinine if eGFR is reduced; UACR if albuminuric or never measured |
+| chronic, moderate risk | `info`: CKD G… A…: moderate risk | UACR if never measured |
+| chronic, high risk | `warning` | UACR if never measured |
+| chronic, very high risk | `critical` | UACR if never measured; nephrology referral for G4/G5 or A3 |
 
-The GFR thresholds live once as test data in [`shared/kdigo-stages.json`](../shared/kdigo-stages.json). The Java and the TypeScript test suites both run against that file, so the two implementations cannot drift apart.
+Suggestions are draft FHIR `ServiceRequest`s (`status: draft`, `intent: proposal`) that the clinician accepts in the EHR. The thresholds and the heat map live once as test data in [`shared/kdigo-stages.json`](../shared/kdigo-stages.json). The Java and the TypeScript test suites both run against that file, so the two implementations cannot drift apart.
 
-The service only uses eGFR. Albuminuria (the KDIGO A-categories), the cause of CKD and medication checks are out of scope for now (see [Roadmap](#roadmap)).
+**Renal dosing** (`order-select`), from the latest eGFR:
+
+| Drug | eGFR | Card |
+|---|---|---|
+| metformin | < 30 | `critical`: contraindicated (FDA label; KDIGO 2022 Diabetes in CKD), suggestion to remove the draft order |
+| metformin | 30–44 | `warning`: at most 1000 mg/day, check kidney function every 3–6 months; do not start |
+| systemic NSAIDs (ibuprofen, naproxen, diclofenac, …) | < 30 | `critical`: avoid, suggestion to remove the draft order |
+| systemic NSAIDs | 30–59 | `warning`: avoid prolonged use |
+
+Drugs are matched by ingredient name in the order text; low-dose aspirin is not flagged. The cause of CKD is out of scope (see [Roadmap](#roadmap)).
 
 ## System context
 
@@ -67,7 +83,8 @@ sequenceDiagram
     Main->>Auth: exchange code for token (patient in token response)
     Main->>FHIR: GET Patient/{id}
     Main->>FHIR: GET Observation?patient={id}&code=eGFR codes
-    Main->>Main: assess eGFR, render trend and stage
+    Main->>FHIR: GET Observation?patient={id}&code=UACR codes
+    Main->>Main: assess, render stage, heat map and trend
 ```
 
 Requested scopes, least privilege: `launch openid fhirUser patient/Patient.rs patient/Observation.rs`. The app also supports a standalone launch (`launch/patient`), which is how the public demo starts it from the SMART launcher.
@@ -79,15 +96,18 @@ sequenceDiagram
     participant EHR
     participant CDS as CDS service
     EHR->>CDS: GET /cds-services (discovery)
-    CDS-->>EHR: service ckd-egfr, hook patient-view, prefetch template
+    CDS-->>EHR: ckd-egfr (patient-view), ckd-medication-check (order-select), prefetch templates
     Note over EHR: clinician opens a chart
-    EHR->>CDS: POST /cds-services/ckd-egfr<br/>context.patientId + prefetch.egfr (Bundle)
-    CDS->>CDS: extract eGFR readings, assess
-    CDS-->>EHR: { cards: [...] } (empty if eGFR is normal)
+    EHR->>CDS: POST /cds-services/ckd-egfr<br/>context.patientId + prefetch.egfr, prefetch.uacr (Bundles)
+    CDS->>CDS: extract readings, assess, look up the heat map
+    CDS-->>EHR: { cards: [...] } with suggested ServiceRequests (empty without a marker)
+    Note over EHR: clinician selects a draft order
+    EHR->>CDS: POST /cds-services/ckd-medication-check<br/>context.selections + draftOrders, prefetch.egfr
+    CDS-->>EHR: { cards: [...] } with a delete suggestion for a contraindicated order
 ```
 
-- **Prefetch only.** The service declares a prefetch query for the eGFR Observations, and the EHR sends the result with the request. If the prefetch is missing, the service answers `412 Precondition Failed`, as CDS Hooks allows. It does not query the EHR's FHIR server itself: following the `fhirServer` URL from an unauthenticated request would let any caller make the service send requests to any address (SSRF).
-- **Cards** have a `source` and, for reduced eGFR, a `smart` link that launches the app for the same patient.
+- **Prefetch only.** The service declares prefetch queries for the eGFR and UACR Observations, and the EHR sends the results with the request. If the prefetch is missing, the service answers `412 Precondition Failed`, as CDS Hooks allows. It does not query the EHR's FHIR server itself: following the `fhirServer` URL from an unauthenticated request would let any caller make the service send requests to any address (SSRF).
+- **Cards** have a `source`, a `smart` link that launches the app for the same patient, and, where there is something to order or remove, `suggestions` with `selectionBehavior`.
 - **CORS** is open on `/cds-services/**`, because browser-based EHRs such as the CDS Hooks sandbox call the service from the browser.
 
 ## Modules
@@ -98,21 +118,28 @@ cds-service/src/main/java/de/ibourk/ckd/
 ├── CkdProperties.java                 ckd.app-launch-url (the app link in cards)
 ├── domain/        no FHIR or web types
 │   ├── CkdStage.java                  GFR category G1–G5
-│   ├── EgfrReading.java               value + date
-│   └── KidneyFunctionAssessment.java  latest reading, stage, chronicity
+│   ├── AlbuminuriaStage.java          albuminuria category A1–A3
+│   ├── CkdRisk.java                   KDIGO heat map
+│   ├── Reading.java                   value + date
+│   ├── KidneyFunctionAssessment.java  latest results, categories, chronicity, risk
+│   └── RenalDosing.java               metformin and NSAID rules by eGFR
 ├── fhir/
-│   └── EgfrObservations.java          FHIR R4 Bundle → eGFR readings (HAPI FHIR)
+│   ├── LabTest.java                   LOINC codes, unit and prefetch query per test
+│   ├── LabObservations.java           FHIR R4 Bundle → readings (HAPI FHIR)
+│   └── DraftOrders.java               order-select draft orders → selected medications
 └── hooks/         CDS Hooks API
-    ├── CdsHooksController.java        discovery + patient-view endpoints
-    ├── CkdCards.java                  assessment → card
+    ├── CdsHooksController.java        discovery, patient-view and order-select endpoints
+    ├── CkdCards.java                  assessment → card with suggested ServiceRequests
     └── CdsHooksApi.java               request and response records
 
 app/src/
 ├── launch.ts      SMART authorize
 ├── main.tsx       SMART ready → App
-├── fhir.ts        FHIR reads, Observation → eGFR readings
+├── fhir.ts        FHIR reads, Observation → readings (eGFR, UACR)
 ├── ckd.ts         same domain rules as the service
-└── components/    patient header, stage badge, trend chart
+└── components/    patient header, stage badge, KDIGO heat map, trend chart
+
+docker-compose.yml, docker/seed/   local HAPI FHIR with synthetic patients, the service and the app
 ```
 
 Dependencies point inwards: `hooks` and `fhir` use `domain`; `domain` uses neither. The domain rules can be tested without FHIR or HTTP.
@@ -136,5 +163,5 @@ Dependencies point inwards: `hooks` and `fhir` use `domain`; `domain` uses neith
 ## Roadmap
 
 1. JWT verification of CDS clients (allowlist of issuers and their JWKS URLs).
-2. `order-sign` hook: warn when a drug that needs dose adjustment is ordered for a patient with eGFR < 30.
-3. Albuminuria (UACR) for the full KDIGO heat map (G × A).
+2. Match medications by RxNorm ingredient codes instead of names, and cover more renally cleared drugs.
+3. UACR in mg/mmol (convert to mg/g) and the cause of CKD.

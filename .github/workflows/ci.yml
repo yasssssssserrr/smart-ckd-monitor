@@ -37,3 +37,28 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  compose:
+    name: Docker Compose (end to end)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --detach fhir cds-service app
+      - name: Seed the FHIR server
+        run: docker compose run --rm seed
+      - name: The CDS service stages a seeded patient from the FHIR server's results
+        run: |
+          fhir=http://localhost:8080/fhir
+          egfr=$(curl -sf "$fhir/Observation?patient=ckd-g4-a3&code=http://loinc.org%7C98979-8&_sort=-date")
+          uacr=$(curl -sf "$fhir/Observation?patient=ckd-g4-a3&code=http://loinc.org%7C9318-7&_sort=-date")
+          jq -n --argjson egfr "$egfr" --argjson uacr "$uacr" '{
+            hook: "patient-view", hookInstance: "ci",
+            context: { userId: "Practitioner/ci", patientId: "ckd-g4-a3" },
+            prefetch: { egfr: $egfr, uacr: $uacr } }' > call.json
+          for i in $(seq 30); do curl -sf http://localhost:8081/cds-services > /dev/null && break; sleep 2; done
+          curl -sf -H 'Content-Type: application/json' -d @call.json http://localhost:8081/cds-services/ckd-egfr | tee cards.json
+          jq -e '.cards[0].summary == "CKD G4 A3: very high risk"' cards.json
+      - name: The app is served
+        run: curl -sf http://localhost:5173/launch.html | grep -q '<script'
+      - if: failure()
+        run: docker compose logs

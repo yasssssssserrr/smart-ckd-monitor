@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Test;
 
 class KidneyFunctionAssessmentTest {
 
-    private static EgfrReading reading(double value, String date) {
-        return new EgfrReading(value, LocalDate.parse(date));
+    private static Reading reading(double value, String date) {
+        return new Reading(value, LocalDate.parse(date));
     }
 
-    private static KidneyFunctionAssessment assess(EgfrReading... readings) {
+    private static KidneyFunctionAssessment assess(Reading... readings) {
         return KidneyFunctionAssessment.of(List.of(readings)).orElseThrow();
     }
 
@@ -25,7 +25,7 @@ class KidneyFunctionAssessmentTest {
     void latestReadingDecidesWhateverTheOrder() {
         KidneyFunctionAssessment assessment = assess(reading(40, "2026-03-01"), reading(95, "2025-01-01"));
 
-        assertThat(assessment.latest().value()).isEqualTo(40);
+        assertThat(assessment.latestEgfr().value()).isEqualTo(40);
         assertThat(assessment.stage()).isEqualTo(CkdStage.G3B);
     }
 
@@ -66,5 +66,43 @@ class KidneyFunctionAssessmentTest {
 
         assertThat(assessment.reducedSince()).isEqualTo(LocalDate.parse("2026-01-01"));
         assertThat(assessment.chronic()).isFalse();
+    }
+
+    @Test
+    void albuminuriaFor90DaysIsChronicWithNormalEgfr() {
+        KidneyFunctionAssessment assessment = KidneyFunctionAssessment.of(
+                List.of(reading(85, "2026-04-01")),
+                List.of(reading(45, "2026-01-01"), reading(60, "2026-04-01"))).orElseThrow();
+
+        assertThat(assessment.reduced()).isFalse();
+        assertThat(assessment.albuminuria()).isEqualTo(AlbuminuriaStage.A2);
+        assertThat(assessment.chronic()).isTrue();
+        assertThat(assessment.risk()).isEqualTo(CkdRisk.MODERATE);
+    }
+
+    @Test
+    void normalUacrIsNoMarker() {
+        KidneyFunctionAssessment assessment = KidneyFunctionAssessment.of(
+                List.of(reading(85, "2026-04-01")), List.of(reading(45, "2025-01-01"), reading(12, "2026-04-01")))
+                .orElseThrow();
+
+        assertThat(assessment.albuminuriaMeasured()).isTrue();
+        assertThat(assessment.abnormal()).isFalse();
+    }
+
+    @Test
+    void withoutUacrTheRiskIsTheA1Column() {
+        KidneyFunctionAssessment assessment = assess(reading(40, "2026-01-01"));
+
+        assertThat(assessment.albuminuriaMeasured()).isFalse();
+        assertThat(assessment.risk()).isEqualTo(CkdRisk.HIGH);
+    }
+
+    @Test
+    void albuminuriaRaisesTheRisk() {
+        KidneyFunctionAssessment assessment = KidneyFunctionAssessment.of(
+                List.of(reading(40, "2026-01-01")), List.of(reading(450, "2026-01-01"))).orElseThrow();
+
+        assertThat(assessment.risk()).isEqualTo(CkdRisk.VERY_HIGH);
     }
 }
