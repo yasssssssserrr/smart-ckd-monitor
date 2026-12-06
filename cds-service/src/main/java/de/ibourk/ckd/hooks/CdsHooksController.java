@@ -68,8 +68,9 @@ public class CdsHooksController {
         String patientId = requiredText(request, "patientId");
         List<Reading> egfr = readings(request, EGFR, LabTest.EGFR);
         List<Reading> uacr = readings(request, UACR, LabTest.UACR);
+        boolean truncated = truncated(request, EGFR) || truncated(request, UACR);
         return new CardsResponse(KidneyFunctionAssessment.of(egfr, uacr)
-                .flatMap(assessment -> cards.cardFor(assessment, patientId))
+                .flatMap(assessment -> cards.cardFor(assessment, patientId, truncated))
                 .stream().toList());
     }
 
@@ -125,6 +126,15 @@ public class CdsHooksController {
             return DraftOrders.selectedMedications(draftOrders.toString(), selected);
         } catch (DataFormatException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Context 'draftOrders' is not a FHIR R4 Bundle");
+        }
+    }
+
+    /** The service cannot page: it never calls the EHR, so a cut-short prefetch is reported, not completed. */
+    private static boolean truncated(HookRequest request, String key) {
+        try {
+            return LabObservations.truncated(request.prefetch().get(key).toString());
+        } catch (DataFormatException e) {
+            return false; // readings() has already answered 400 for this
         }
     }
 

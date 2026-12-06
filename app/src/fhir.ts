@@ -25,10 +25,11 @@ export interface Patient {
 
 export const LOINC = "http://loinc.org";
 
-/** A lab test the app reads: its LOINC codes, its UCUM unit, and the lowest lower bound that can stand for the value. */
+/** A lab test the app reads: its LOINC codes, its UCUM units, and the lowest lower bound that can stand for the value. */
 export interface LabTest {
   codes: readonly string[];
-  unit: string;
+  /** UCUM unit → factor to the unit the app stages in. */
+  units: Readonly<Record<string, number>>;
   /** "> 60" proves eGFR is not reduced, so it counts as 60; null: no bound is accepted. */
   lowerBoundFrom: number | null;
 }
@@ -36,12 +37,19 @@ export interface LabTest {
 /** CKD-EPI 2021, CKD-EPI, and MDRD (discouraged by LOINC, still common in test data). */
 export const EGFR: LabTest = {
   codes: ["98979-8", "62238-1", "33914-3"],
-  unit: "mL/min/{1.73_m2}",
+  units: { "mL/min/{1.73_m2}": 1 },
   lowerBoundFrom: REDUCED_BELOW,
 };
 
-/** Albumin/Creatinine and Microalbumin/Creatinine [Mass Ratio] in Urine. */
-export const UACR: LabTest = { codes: ["9318-7", "14959-1"], unit: "mg/g", lowerBoundFrom: null };
+/**
+ * Albumin/Creatinine and Microalbumin/Creatinine [Mass Ratio] in Urine. mg/mmol × 10 = mg/g: the exact factor is 8.84,
+ * but KDIGO 2024 prints its categories as 30/300 mg/g next to 3/30 mg/mmol, so 10 keeps both on the same boundaries.
+ */
+export const UACR: LabTest = {
+  codes: ["9318-7", "14959-1"],
+  units: { "mg/g": 1, "mg/mmol": 10 },
+  lowerBoundFrom: null,
+};
 
 const UCUM = "http://unitsofmeasure.org";
 const RESULT_STATUSES = ["final", "amended", "corrected"];
@@ -56,7 +64,7 @@ export function toReading(observation: Observation, test: LabTest = EGFR): Readi
     !RESULT_STATUSES.includes(observation.status) ||
     !isTest ||
     quantity?.system !== UCUM ||
-    quantity.code !== test.unit ||
+    !Object.hasOwn(test.units, quantity.code ?? "") ||
     typeof quantity.value !== "number" ||
     quantity.value < 0 ||
     !acceptsComparator(test, quantity.comparator, quantity.value) ||
@@ -67,7 +75,7 @@ export function toReading(observation: Observation, test: LabTest = EGFR): Readi
     return null;
   }
   // the date as recorded, without converting time zones
-  return { value: quantity.value, date: date.slice(0, 10) };
+  return { value: quantity.value * test.units[quantity.code!], date: date.slice(0, 10) };
 }
 
 /** Rejects dates JavaScript would roll over, such as 2026-02-30 (→ 2 March). */

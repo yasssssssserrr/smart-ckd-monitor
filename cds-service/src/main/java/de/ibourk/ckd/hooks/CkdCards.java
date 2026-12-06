@@ -39,6 +39,11 @@ public final class CkdCards {
 
     /** The {@code patient-view} card, with orders to confirm or follow up on CKD as suggestions. */
     public Optional<Card> cardFor(KidneyFunctionAssessment assessment, String patientId) {
+        return cardFor(assessment, patientId, false);
+    }
+
+    /** @param truncated the results sent were cut short, so an older marker may exist */
+    public Optional<Card> cardFor(KidneyFunctionAssessment assessment, String patientId, boolean truncated) {
         if (!assessment.abnormal()) {
             return Optional.empty();
         }
@@ -60,7 +65,9 @@ public final class CkdCards {
             String marker = assessment.reduced() ? "Reduced eGFR (" + assessment.stage().label() + ")"
                     : "Albuminuria (" + assessment.albuminuria().label() + ")";
             return Optional.of(card(marker + ": repeat within 3 months to confirm CKD", "info",
-                    results + " CKD requires a marker that lasts more than 3 months (KDIGO 2024).", orders));
+                    results + (truncated
+                            ? " The EHR sent only the newest results, so an older marker may exist: check the full history."
+                            : " CKD requires a marker that lasts more than 3 months (KDIGO 2024)."), orders));
         }
 
         CkdRisk risk = assessment.risk();

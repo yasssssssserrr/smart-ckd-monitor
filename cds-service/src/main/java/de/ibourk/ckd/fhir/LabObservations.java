@@ -40,6 +40,11 @@ public final class LabObservations {
         return parser.parseResource(Bundle.class, bundleJson);
     }
 
+    /** Whether the server cut the search short: a {@code next} link means older results were not sent. */
+    public static boolean truncated(String bundleJson) {
+        return parseBundle(bundleJson).getLink(Bundle.LINK_NEXT) != null;
+    }
+
     /**
      * The results of one test in a Bundle (a search result). Entries that are not usable results are skipped.
      *
@@ -68,7 +73,7 @@ public final class LabObservations {
         Quantity quantity = observation.getValueQuantity();
         DateTimeType effective = observation.getEffectiveDateTimeType();
         if (!UCUM.equals(quantity.getSystem())
-                || !test.ucumUnit().equals(quantity.getCode())
+                || test.factorFor(quantity.getCode()) == null
                 || !quantity.hasValue()
                 || quantity.getValue().signum() < 0
                 || !test.accepts(quantity.getComparator(), quantity.getValue().doubleValue())
@@ -78,6 +83,7 @@ public final class LabObservations {
         }
         // the date as recorded, in the time zone of the value
         LocalDate date = LocalDate.of(effective.getYear(), effective.getMonth() + 1, effective.getDay());
-        return Optional.of(new Reading(quantity.getValue().doubleValue(), date));
+        double value = quantity.getValue().doubleValue() * test.factorFor(quantity.getCode());
+        return Optional.of(new Reading(value, date));
     }
 }

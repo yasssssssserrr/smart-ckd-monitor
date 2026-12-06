@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import fixture from "../../shared/kdigo-stages.json";
+import { albuminuriaOf } from "./ckd";
 import {
   displayName,
   EGFR,
@@ -74,10 +76,17 @@ describe("readingsFrom", () => {
     expect(readingsFrom([uacr, egfr(42, "2026-01-15")], EGFR)).toEqual([{ value: 42, date: "2026-01-15" }]);
   });
 
-  it("skips UACR in mg/mmol or given as a bound", () => {
+  it.each(fixture.albuminuriaMgPerMmol)("reads UACR $uacr mg/mmol as stage $stage", ({ uacr, stage }) => {
+    const observation = egfr(0, "2026-01-15", {
+      code: { coding: [{ system: "http://loinc.org", code: "9318-7" }] },
+      valueQuantity: { value: uacr, system: "http://unitsofmeasure.org", code: "mg/mmol" },
+    });
+    expect(albuminuriaOf(toReading(observation, UACR)!.value)).toBe(stage);
+  });
+
+  it("skips UACR given as a bound", () => {
     const uacr = (quantity: Observation["valueQuantity"]) =>
       egfr(0, "2026-01-15", { code: { coding: [{ system: "http://loinc.org", code: "14959-1" }] }, valueQuantity: quantity });
-    expect(toReading(uacr({ value: 3.4, system: "http://unitsofmeasure.org", code: "mg/mmol" }), UACR)).toBeNull();
     expect(toReading(uacr({ value: 30, comparator: "<", system: "http://unitsofmeasure.org", code: "mg/g" }), UACR)).toBeNull();
     expect(toReading(uacr({ value: 300, comparator: ">", system: "http://unitsofmeasure.org", code: "mg/g" }), UACR)).toBeNull();
   });

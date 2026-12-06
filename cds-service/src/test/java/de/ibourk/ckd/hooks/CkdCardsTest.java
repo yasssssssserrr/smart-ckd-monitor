@@ -49,6 +49,13 @@ class CkdCardsTest {
     }
 
     @Test
+    void doesNotClaimThatCkdIsUnconfirmedWhenTheHistoryWasCutShort() {
+        Card card = cards.cardFor(KidneyFunctionAssessment.of(readings(80, 52)).orElseThrow(), PATIENT, true).orElseThrow();
+
+        assertThat(card.detail()).contains("older marker may exist").doesNotContain("lasts more than 3 months");
+    }
+
+    @Test
     void infoWithRepeatOrdersWhenNotYetChronic() {
         Card card = card(80, 52);
 

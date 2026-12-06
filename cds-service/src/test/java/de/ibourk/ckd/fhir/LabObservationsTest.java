@@ -7,13 +7,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import ca.uhn.fhir.parser.DataFormatException;
+import de.ibourk.ckd.domain.AlbuminuriaStage;
 import de.ibourk.ckd.domain.Reading;
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity.QuantityComparator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 class LabObservationsTest {
 
@@ -116,14 +125,42 @@ class LabObservationsTest {
         assertThat(LabObservations.readings(json, LabTest.EGFR)).containsExactly(new Reading(42, LocalDate.parse("2026-01-15")));
     }
 
+    /** The same cases the app's TypeScript tests use. */
+    static List<Arguments> mgPerMmolCases() {
+        JsonNode fixture = JsonMapper.builder().build().readTree(Path.of("../shared/kdigo-stages.json").toFile());
+        List<Arguments> cases = new ArrayList<>();
+        for (JsonNode c : fixture.get("albuminuriaMgPerMmol")) {
+            cases.add(Arguments.of(c.get("uacr").asDouble(), c.get("stage").asString()));
+        }
+        return cases;
+    }
+
+    @ParameterizedTest(name = "{0} mg/mmol is {1}")
+    @MethodSource("mgPerMmolCases")
+    void stagesUacrReportedInMgPerMmolLikeKdigo(double mgPerMmol, String stage) {
+        Observation observation = uacr(mgPerMmol, "2026-01-15");
+        observation.getValueQuantity().setCode("mg/mmol");
+
+        double mgPerG = LabObservations.toReading(observation, LabTest.UACR).orElseThrow().value();
+
+        assertThat(AlbuminuriaStage.of(mgPerG).label()).isEqualTo(stage);
+    }
+
     @Test
-    void skipsUacrInOtherUnitsOrAsABound() {
-        Observation mgPerMmol = uacr(3.4, "2026-01-15");
-        mgPerMmol.getValueQuantity().setCode("mg/mmol");
+    void noticesASearchThatWasCutShort() {
+        String page = ca.uhn.fhir.context.FhirContext.forR4Cached().newJsonParser().encodeResourceToString(
+                new org.hl7.fhir.r4.model.Bundle().addLink(new org.hl7.fhir.r4.model.Bundle.BundleLinkComponent()
+                        .setRelation("next").setUrl("https://ehr.example/fhir?page=2")));
+
+        assertThat(LabObservations.truncated(page)).isTrue();
+        assertThat(LabObservations.truncated(bundle(egfr(42, "2026-01-15")))).isFalse();
+    }
+
+    @Test
+    void skipsUacrAsABound() {
         Observation bound = uacr(30, "2026-01-15");
         bound.getValueQuantity().setComparator(QuantityComparator.LESS_THAN);
 
-        assertThat(LabObservations.toReading(mgPerMmol, LabTest.UACR)).isEmpty();
         assertThat(LabObservations.toReading(bound, LabTest.UACR)).isEmpty();
     }
 
