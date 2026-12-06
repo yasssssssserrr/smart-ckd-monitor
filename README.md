@@ -65,7 +65,12 @@ curl -X POST http://localhost:8081/cds-services/ckd-egfr \
 | Variable | Part | Default | Meaning |
 |---|---|---|---|
 | `CKD_APP_LAUNCH_URL` | service | `http://localhost:5173/launch.html` | Launch URL in the card links |
+| `CKD_CDS_VERIFY_JWT` | service | `false` | Require the JWT an EHR signs its requests with (see below) |
+| `CKD_CDS_PUBLIC_BASE_URL` | service | — | With verification on: the address the EHR calls, such as `https://cds.example.org`. The token's `aud` must be this plus the service path |
+| `CKD_CDS_TRUSTED_ISSUERS_0_ISSUER`, `CKD_CDS_TRUSTED_ISSUERS_0_JWKS_URI` | service | — | With verification on: an EHR's `iss` and where it publishes its keys (https). Add `_1_`, `_2_` for more |
 | `VITE_CLIENT_ID` | app | `smart-ckd-monitor` | SMART client ID registered with the EHR |
+
+With `CKD_CDS_VERIFY_JWT=true`, every POST to `/cds-services/*` needs a bearer JWT from a configured EHR (CDS Hooks 2.0): signed with RS256/384/512 or ES256/384 against the keys in that EHR's configured JWKS (cached, never taken from the token's `jku`), `aud` equal to the URL of the endpoint called, unexpired, with `iat` and a `jti` that was not used before. Anything else gets `401` with the reason; discovery and CORS preflight stay open. The service refuses to start with verification on and no issuer or base URL.
 
 ## Tests
 
@@ -78,10 +83,10 @@ The KDIGO boundaries and the heat map are test data in [`shared/kdigo-stages.jso
 
 ## Limits
 
-- **Not for real patient data yet.** The service does not verify the JWT that EHRs sign CDS Hooks requests with (see the [roadmap](docs/ARCHITECTURE.md#roadmap)).
-- eGFR counts with LOINC 98979-8, 62238-1 or 33914-3 in UCUM `mL/min/{1.73_m2}`; UACR with LOINC 9318-7 or 14959-1 in `mg/g`. Values in other units (`mL/min`, `mg/mmol`) are skipped rather than converted or guessed.
-- The medication check matches ingredient names in the order text (metformin and common NSAIDs), not RxNorm codes.
-- The service looks at the newest 50 results of each test from the prefetch; the app reads all of them.
+- **Not for real patient data yet.** JWT verification exists but is off by default, the `jti` replay check is in memory (one instance), and nothing has been through a security review or a real EHR.
+- eGFR counts with LOINC 98979-8, 62238-1 or 33914-3 in UCUM `mL/min/{1.73_m2}`; UACR with LOINC 9318-7 or 14959-1 in `mg/g` or `mg/mmol`. mg/mmol is converted at 10 mg/g per mg/mmol, not the exact 8.84, so that KDIGO's 3 and 30 mg/mmol boundaries stay the 30 and 300 mg/g ones; the card then shows the converted mg/g. Other units (`mL/min`) are skipped rather than guessed.
+- The medication check recognises RxNorm ingredient and ATC codes (metformin, ibuprofen, naproxen, diclofenac, ketorolac, celecoxib) and falls back to the order text. Real orders often carry RxNorm clinical-drug codes (SCD/SBD), which are not mapped yet, so those are matched by their text. Topical and ophthalmic NSAIDs are skipped by route or wording.
+- The service sees only the newest 50 results of each test in the prefetch; the app reads all of them. If the EHR reports more (a `next` link), the card says the history was cut short instead of calling a marker unconfirmed.
 - Clinical decision support for demonstration. It does not replace clinical judgement.
 
 ## License

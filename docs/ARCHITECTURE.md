@@ -42,7 +42,7 @@ Suggestions are draft FHIR `ServiceRequest`s (`status: draft`, `intent: proposal
 | systemic NSAIDs (ibuprofen, naproxen, diclofenac, …) | < 30 | `critical`: avoid, suggestion to remove the draft order |
 | systemic NSAIDs | 30–59 | `warning`: avoid prolonged use |
 
-Drugs are matched by ingredient name in the order text; low-dose aspirin is not flagged. The cause of CKD is out of scope (see [Roadmap](#roadmap)).
+A drug is recognised by its RxNorm ingredient or ATC code (metformin and its combinations A10BA02/A10BD, NSAIDs M01AA/AB/AC/AE/AG/AH, not M01AX, which holds glucosamine), and otherwise by ingredient name in the order text. A code the service knows wins over the text. Topical (M02, SNOMED route 6064005) and ophthalmic (54485002) products are skipped. Low-dose aspirin is not flagged. The cause of CKD is out of scope (see [Roadmap](#roadmap)).
 
 ## System context
 
@@ -108,6 +108,8 @@ sequenceDiagram
 
 - **Prefetch only.** The service declares prefetch queries for the eGFR and UACR Observations, and the EHR sends the results with the request. If the prefetch is missing, the service answers `412 Precondition Failed`, as CDS Hooks allows. It does not query the EHR's FHIR server itself: following the `fhirServer` URL from an unauthenticated request would let any caller make the service send requests to any address (SSRF).
 - **Cards** have a `source`, a `smart` link that launches the app for the same patient, and, where there is something to order or remove, `suggestions` with `selectionBehavior`.
+- **Authentication** is optional (`ckd.cds.verify-jwt`). When on, `CdsAuthInterceptor` checks the bearer JWT of every POST with `CdsJwtVerifier` (Nimbus JOSE + JWT): the issuer must be in the configured allowlist, the signature must verify against that issuer's configured JWKS (cached and rate-limited by Nimbus), `aud` must be the public base URL plus the path called, and `exp`, `iat`, `jti` are required. A `jku` header is only accepted if it equals the configured JWKS URL and is never fetched, since anyone can put a URL in a token (SSRF). Shortcut: the `jti` memory is per instance.
+- **Units and history.** UACR in mg/mmol is converted at 10 mg/g per mg/mmol (KDIGO prints 3/30 mg/mmol next to 30/300 mg/g; the exact 8.84 would misplace values near the boundaries). The service cannot page, so a Bundle `next` link is reported on the card as a cut-short history.
 - **CORS** is open on `/cds-services/**`, because browser-based EHRs such as the CDS Hooks sandbox call the service from the browser.
 
 ## Modules
@@ -115,16 +117,21 @@ sequenceDiagram
 ```text
 cds-service/src/main/java/de/ibourk/ckd/
 ├── CkdServiceApplication.java
-├── CkdProperties.java                 ckd.app-launch-url (the app link in cards)
+├── CkdProperties.java                 ckd.app-launch-url, ckd.cds.* (JWT verification)
+├── security/
+│   ├── CdsJwtVerifier.java            EHR JWT: issuer, JWKS signature, aud, exp, iat, jti
+│   ├── CdsAuthInterceptor.java        401 for a POST without a valid token
+│   └── CdsSecurityConfig.java         registers it when verify-jwt is on
 ├── domain/        no FHIR or web types
 │   ├── CkdStage.java                  GFR category G1–G5
 │   ├── AlbuminuriaStage.java          albuminuria category A1–A3
 │   ├── CkdRisk.java                   KDIGO heat map
 │   ├── Reading.java                   value + date
 │   ├── KidneyFunctionAssessment.java  latest results, categories, chronicity, risk
+│   ├── Medication.java                name, RxNorm/ATC codes, systemic or not
 │   └── RenalDosing.java               metformin and NSAID rules by eGFR
 ├── fhir/
-│   ├── LabTest.java                   LOINC codes, unit and prefetch query per test
+│   ├── LabTest.java                   LOINC codes, units and prefetch query per test
 │   ├── LabObservations.java           FHIR R4 Bundle → readings (HAPI FHIR)
 │   └── DraftOrders.java               order-select draft orders → selected medications
 └── hooks/         CDS Hooks API
@@ -157,11 +164,10 @@ Dependencies point inwards: `hooks` and `fhir` use `domain`; `domain` uses neith
 
 ## Not built yet
 
-- **Verifying the EHR's JWT.** CDS Hooks requires EHRs to sign their requests with a JWT, and production services must verify it against the EHR's JWKS. Until then the service must not be exposed to real data.
+- **Hardening for real data.** JWT verification is built but off by default; a shared `jti` store for several instances, a security review and a test against a real EHR are missing.
 - Deployment of the service (the app goes to GitHub Pages).
 
 ## Roadmap
 
-1. JWT verification of CDS clients (allowlist of issuers and their JWKS URLs).
-2. Match medications by RxNorm ingredient codes instead of names, and cover more renally cleared drugs.
-3. UACR in mg/mmol (convert to mg/g) and the cause of CKD.
+1. Map RxNorm clinical-drug codes (SCD/SBD) to their ingredients, and cover more renally cleared drugs.
+2. A shared `jti` store for scaled-out deployments, and the cause of CKD.
