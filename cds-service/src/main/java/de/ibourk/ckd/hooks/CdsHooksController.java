@@ -85,7 +85,7 @@ public class CdsHooksController {
         }
         List<Card> found = new ArrayList<>();
         for (DraftMedication medication : selected) {
-            RenalDosing.check(medication.name(), latestEgfr)
+            RenalDosing.check(medication.medication(), latestEgfr)
                     .ifPresent(alert -> found.add(cards.medicationCard(alert, medication)));
         }
         return new CardsResponse(found);

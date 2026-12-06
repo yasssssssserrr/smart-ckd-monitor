@@ -3,6 +3,7 @@ package de.ibourk.ckd.hooks;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.ibourk.ckd.domain.KidneyFunctionAssessment;
+import de.ibourk.ckd.domain.Medication;
 import de.ibourk.ckd.domain.Reading;
 import de.ibourk.ckd.domain.RenalDosing.DrugAlert;
 import de.ibourk.ckd.domain.RenalDosing.Severity;
@@ -101,7 +102,7 @@ class CkdCardsTest {
 
     @Test
     void criticalMedicationCardOffersToRemoveTheOrder() {
-        DraftMedication ibuprofen = new DraftMedication("MedicationRequest/7", "Ibuprofen 400 mg");
+        DraftMedication ibuprofen = new DraftMedication("MedicationRequest/7", Medication.named("Ibuprofen 400 mg"));
         Card critical = cards.medicationCard(new DrugAlert(Severity.CRITICAL, "Avoid", "detail"), ibuprofen);
         Card warning = cards.medicationCard(new DrugAlert(Severity.WARNING, "Limit", "detail"), ibuprofen);
 

@@ -13,6 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -161,6 +164,21 @@ class CdsHooksControllerTest {
                 .andExpect(jsonPath("$.cards", hasSize(0)));
         call(MEDICATION, orderSelect("[\"MedicationRequest/2\"]", drafts, bundle(egfr(20, "2026-04-01"))))
                 .andExpect(jsonPath("$.cards", hasSize(0)));
+    }
+
+    @Test
+    void flagsACodedOrderWithoutTextAndSkipsATopicalOne() throws Exception {
+        MedicationRequest coded = medicationOrder("1", null);
+        coded.setMedication(new CodeableConcept(new Coding("http://www.whocc.no/atc", "M01AE02", null)));
+        MedicationRequest gel = medicationOrder("2", null);
+        gel.setMedication(new CodeableConcept(new Coding("http://www.nlm.nih.gov/research/umls/rxnorm", "3355", null)));
+        gel.addDosageInstruction().setRoute(new CodeableConcept(new Coding("http://snomed.info/sct", "6064005", null)));
+
+        call(MEDICATION, orderSelect("[\"MedicationRequest/1\", \"MedicationRequest/2\"]", bundle(coded, gel),
+                bundle(egfr(40, "2026-04-01"))))
+                .andExpect(jsonPath("$.cards", hasSize(1)))
+                .andExpect(jsonPath("$.cards[0].indicator").value("warning"))
+                .andExpect(jsonPath("$.cards[0].summary", containsString("Naproxen")));
     }
 
     @Test
