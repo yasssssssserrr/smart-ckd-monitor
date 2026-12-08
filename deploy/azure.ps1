@@ -2,7 +2,7 @@
 # Remove everything again with: az group delete --name ckd-demo
 param(
     [string]$ResourceGroup = "ckd-demo",
-    [string]$Location = "germanywestcentral",
+    [string]$Location = "swedencentral",  # student subscriptions allow only a few regions
     [string]$Image = "ghcr.io/yasssssssserrr/smart-ckd-monitor-cds:latest",
     [string]$AppLaunchUrl = "https://yasssssssserrr.github.io/smart-ckd-monitor/launch.html"
 )
@@ -14,7 +14,10 @@ function Invoke-Az {
 
 Invoke-Az extension add --name containerapp --upgrade
 Invoke-Az provider register --namespace Microsoft.App --wait
-Invoke-Az group create --name $ResourceGroup --location $Location --output none
+# an existing group keeps its own region; the resources below still go to $Location
+if ((Invoke-Az group exists --name $ResourceGroup) -ne "true") {
+    Invoke-Az group create --name $ResourceGroup --location $Location --output none
+}
 # no Log Analytics workspace: log ingestion is billed separately ("az containerapp logs show" still streams)
 Invoke-Az containerapp env create --name ckd-env --resource-group $ResourceGroup --location $Location --logs-destination none --output none
 Invoke-Az containerapp create --name ckd-cds --resource-group $ResourceGroup --environment ckd-env `

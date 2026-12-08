@@ -19,6 +19,11 @@ The card in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org), with a sugge
 
 ![The CDS Hooks sandbox showing a critical card "CKD G4 A2: very high risk" with a "Refer to nephrology" button](docs/screenshots/cds-hooks-sandbox.png)
 
+## Live demo (synthetic data only)
+
+- **CDS service:** <https://ckd-cds.blackstone-d44cbf9f.swedencentral.azurecontainerapps.io/cds-services>. Add this discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). After an idle period the first call waits for the container to start.
+- **App:** [launch it from the SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=https%3A%2F%2Fyasssssssserrr.github.io%2Fsmart-ckd-monitor%2Flaunch.html).
+
 ## Run it with Docker
 
 ```bash
