@@ -72,6 +72,23 @@ curl -X POST http://localhost:8081/cds-services/ckd-egfr \
 
 With `CKD_CDS_VERIFY_JWT=true`, every POST to `/cds-services/*` needs a bearer JWT from a configured EHR (CDS Hooks 2.0): signed with RS256/384/512 or ES256/384 against the keys in that EHR's configured JWKS (cached, never taken from the token's `jku`), `aud` equal to the URL of the endpoint called, unexpired, with `iat` and a `jti` that was not used before. Anything else gets `401` with the reason; discovery and CORS preflight stay open. The service refuses to start with verification on and no issuer or base URL.
 
+## Deploy a demo
+
+The service runs on Azure Container Apps (scaled to zero when idle, one replica at most) and the app on GitHub Pages. It is a demo for synthetic data: the endpoint is public and JWT verification stays off.
+
+1. Once: in the repository settings, set *Pages → Source* to *GitHub Actions*.
+2. Run the *Publish demo* workflow (Actions tab), then make the package `smart-ckd-monitor-cds` public in its package settings.
+3. In Azure, create a budget with an email alert. Then, with the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli):
+
+```powershell
+az login
+.deployazure.ps1
+```
+
+4. Add the printed discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). The first call after an idle period is slow while the container starts.
+
+To remove it all: `az group delete --name ckd-demo`.
+
 ## Tests
 
 ```bash
