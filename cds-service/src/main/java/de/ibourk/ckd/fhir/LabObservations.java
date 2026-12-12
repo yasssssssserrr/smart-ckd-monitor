@@ -62,10 +62,13 @@ public final class LabObservations {
 
     /** The reading, if the Observation is a final result of the test with its UCUM unit and a date to the day. */
     public static Optional<Reading> toReading(Observation observation, LabTest test) {
-        boolean isTest = observation.getCode().getCoding().stream()
-                .anyMatch(coding -> LabTest.LOINC.equals(coding.getSystem()) && test.loincCodes().contains(coding.getCode()));
+        String loinc = observation.getCode().getCoding().stream()
+                .filter(coding -> LabTest.LOINC.equals(coding.getSystem()) && test.loincCodes().contains(coding.getCode()))
+                .map(coding -> coding.getCode())
+                .findFirst()
+                .orElse(null);
         if (!RESULT_STATUSES.contains(observation.getStatus())
-                || !isTest
+                || loinc == null
                 || !observation.hasValueQuantity()
                 || !observation.hasEffectiveDateTimeType()) {
             return Optional.empty();
@@ -84,6 +87,10 @@ public final class LabObservations {
         // the date as recorded, in the time zone of the value
         LocalDate date = LocalDate.of(effective.getYear(), effective.getMonth() + 1, effective.getDay());
         double value = quantity.getValue().doubleValue() * test.factorFor(quantity.getCode());
-        return Optional.of(new Reading(value, date));
+        String comparator = quantity.getComparator() == null || quantity.getComparator().toCode() == null
+                ? "" : quantity.getComparator().toCode() + " ";
+        String reported = comparator + quantity.getValue().toPlainString() + " " + quantity.getCode();
+        String id = observation.getIdElement().getIdPart();
+        return Optional.of(new Reading(value, date, new Reading.Source(id, loinc, reported)));
     }
 }

@@ -126,8 +126,9 @@ cds-service/src/main/java/de/ibourk/ckd/
 │   ├── CkdStage.java                  GFR category G1–G5
 │   ├── AlbuminuriaStage.java          albuminuria category A1–A3
 │   ├── CkdRisk.java                   KDIGO heat map
-│   ├── Reading.java                   value + date
-│   ├── KidneyFunctionAssessment.java  latest results, categories, chronicity, risk
+│   ├── Reading.java                   value + date, and the Observation it came from
+│   ├── KidneyFunctionAssessment.java  latest results, categories, chronicity, risk, referral
+│   ├── AssessmentExplanation.java     assessment → one line per rule applied
 │   ├── Medication.java                name, RxNorm/ATC codes, systemic or not
 │   └── RenalDosing.java               metformin and NSAID rules by eGFR
 ├── fhir/

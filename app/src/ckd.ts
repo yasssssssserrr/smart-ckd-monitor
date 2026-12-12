@@ -8,6 +8,8 @@ export type Risk = "low" | "moderate" | "high" | "very high";
 export interface Reading {
   value: number;
   date: string;
+  /** The Observation behind the value: its id, matched LOINC code, and the result as reported. */
+  source?: { observationId?: string; loinc: string; reported: string };
 }
 
 export interface Assessment {
@@ -156,4 +158,71 @@ export function assess(egfr: readonly Reading[], uacr: readonly Reading[] = []):
     chronic: lasting(reducedSince, latestEgfr) || lasting(albuminuriaSince, latestUacr),
     risk: riskOf(stage, albuminuria ?? "A1"),
   };
+}
+
+/** eGFR below 30 or UACR above 300 mg/g. */
+export function referralIndicated({ stage, albuminuria }: Assessment): boolean {
+  return stage === "G4" || stage === "G5" || albuminuria === "A3";
+}
+
+const GFR_RANGE: Readonly<Record<Stage, string>> = {
+  G1: "eGFR 90 or more",
+  G2: "eGFR from 60 to below 90",
+  G3a: "eGFR from 45 to below 60",
+  G3b: "eGFR from 30 to below 45",
+  G4: "eGFR from 15 to below 30",
+  G5: "eGFR below 15",
+};
+
+const UACR_RANGE: Readonly<Record<Albuminuria, string>> = {
+  A1: "UACR below 30 mg/g",
+  A2: "UACR from 30 to 300 mg/g",
+  A3: "UACR above 300 mg/g",
+};
+
+function provenance({ source }: Reading): string {
+  if (!source) {
+    return "";
+  }
+  const observation = source.observationId ? `Observation/${source.observationId}, ` : "";
+  return ` (${observation}LOINC ${source.loinc}, reported as ${source.reported})`;
+}
+
+/**
+ * How an assessment was reached, one rule per line. The CDS service builds the same lines (AssessmentExplanation);
+ * shared/kdigo-stages.json tests both. The app loads every result, so it has no "history cut short" case.
+ */
+export function explain(assessment: Assessment): string[] {
+  const { latestEgfr, latestUacr, stage, albuminuria, reducedSince, albuminuriaSince, risk, chronic } = assessment;
+  const steps = [`eGFR used: ${formatValue(latestEgfr.value)} mL/min/1.73 m² on ${latestEgfr.date}${provenance(latestEgfr)}.`];
+  if (latestEgfr.source?.reported.startsWith(">")) {
+    steps.push("The lab reported a lower bound, counted as that value: the true GFR category may be better.");
+  }
+  if (latestEgfr.source?.loinc === "33914-3") {
+    steps.push("LOINC 33914-3 is an MDRD estimate, which LOINC discourages.");
+  }
+  steps.push(`GFR category ${stage}: ${GFR_RANGE[stage]}.`);
+  if (latestUacr && albuminuria) {
+    steps.push(`UACR used: ${formatValue(latestUacr.value)} mg/g on ${latestUacr.date}${provenance(latestUacr)}.`);
+    if (latestUacr.source?.reported.endsWith("mg/mmol")) {
+      steps.push("mg/mmol was converted to mg/g with the factor 10 of the KDIGO tables, not 8.84.");
+    }
+    steps.push(`Albuminuria category ${albuminuria}: ${UACR_RANGE[albuminuria]}.`);
+  } else {
+    steps.push("UACR: not measured, so the risk is read in the A1 column, the lowest the eGFR alone supports.");
+  }
+  if (reducedSince) {
+    steps.push(`eGFR below 60 since ${reducedSince}: ${daysBetween(reducedSince, latestEgfr.date)} days (CKD needs at least 90).`);
+  }
+  if (albuminuriaSince && latestUacr) {
+    steps.push(`UACR of 30 mg/g or more since ${albuminuriaSince}: ${daysBetween(albuminuriaSince, latestUacr.date)} days (CKD needs at least 90).`);
+  }
+  steps.push(`KDIGO 2024 heat map, ${stage} with ${albuminuria ?? "A1"}: ${risk} risk.`);
+  if ((assessment.reduced || assessment.albuminuric) && !chronic) {
+    steps.push("Not confirmed: no marker has lasted at least 90 days in the results received.");
+  }
+  if (chronic && referralIndicated(assessment)) {
+    steps.push("Nephrology referral: eGFR below 30 or UACR above 300 mg/g.");
+  }
+  return steps;
 }

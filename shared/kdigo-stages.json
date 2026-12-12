@@ -30,6 +30,71 @@
     { "uacr": 30.1, "stage": "A3" },
     { "uacr": 34, "stage": "A3" }
   ],
+  "decisions": [
+    {
+      "name": "chronic G3a A2",
+      "egfr": [[52, "2025-06-01"], [50, "2026-01-01"]],
+      "uacr": [[120, "2025-06-01"], [150, "2026-01-01"]],
+      "chronic": true,
+      "referral": false,
+      "steps": [
+        "eGFR used: 50 mL/min/1.73 m² on 2026-01-01.",
+        "GFR category G3a: eGFR from 45 to below 60.",
+        "UACR used: 150 mg/g on 2026-01-01.",
+        "Albuminuria category A2: UACR from 30 to 300 mg/g.",
+        "eGFR below 60 since 2025-06-01: 214 days (CKD needs at least 90).",
+        "UACR of 30 mg/g or more since 2025-06-01: 214 days (CKD needs at least 90).",
+        "KDIGO 2024 heat map, G3a with A2: high risk."
+      ]
+    },
+    {
+      "name": "not yet confirmed, UACR missing",
+      "egfr": [[80, "2025-06-01"], [52, "2026-01-01"]],
+      "uacr": [],
+      "chronic": false,
+      "referral": false,
+      "steps": [
+        "eGFR used: 52 mL/min/1.73 m² on 2026-01-01.",
+        "GFR category G3a: eGFR from 45 to below 60.",
+        "UACR: not measured, so the risk is read in the A1 column, the lowest the eGFR alone supports.",
+        "eGFR below 60 since 2026-01-01: 0 days (CKD needs at least 90).",
+        "KDIGO 2024 heat map, G3a with A1: moderate risk.",
+        "Not confirmed: no marker has lasted at least 90 days in the results received."
+      ]
+    },
+    {
+      "name": "G4 refers",
+      "egfr": [[25, "2025-06-01"], [22, "2026-01-01"]],
+      "uacr": [[10, "2026-01-01"]],
+      "chronic": true,
+      "referral": true,
+      "steps": [
+        "eGFR used: 22 mL/min/1.73 m² on 2026-01-01.",
+        "GFR category G4: eGFR from 15 to below 30.",
+        "UACR used: 10 mg/g on 2026-01-01.",
+        "Albuminuria category A1: UACR below 30 mg/g.",
+        "eGFR below 60 since 2025-06-01: 214 days (CKD needs at least 90).",
+        "KDIGO 2024 heat map, G4 with A1: very high risk.",
+        "Nephrology referral: eGFR below 30 or UACR above 300 mg/g."
+      ]
+    },
+    {
+      "name": "A3 refers",
+      "egfr": [[95, "2026-01-01"]],
+      "uacr": [[400, "2025-06-01"], [500, "2026-01-01"]],
+      "chronic": true,
+      "referral": true,
+      "steps": [
+        "eGFR used: 95 mL/min/1.73 m² on 2026-01-01.",
+        "GFR category G1: eGFR 90 or more.",
+        "UACR used: 500 mg/g on 2026-01-01.",
+        "Albuminuria category A3: UACR above 300 mg/g.",
+        "UACR of 30 mg/g or more since 2025-06-01: 214 days (CKD needs at least 90).",
+        "KDIGO 2024 heat map, G1 with A3: high risk.",
+        "Nephrology referral: eGFR below 30 or UACR above 300 mg/g."
+      ]
+    }
+  ],
   "heatMap": [
     { "g": "G1", "a": "A1", "risk": "low" },
     { "g": "G1", "a": "A2", "risk": "moderate" },

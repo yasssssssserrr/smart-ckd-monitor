@@ -1,4 +1,4 @@
-import { formatValue, timeAgo, today, type Assessment, type Risk } from "../ckd";
+import { explain, formatValue, referralIndicated, timeAgo, today, type Assessment, type Risk } from "../ckd";
 
 type Severity = "normal" | "info" | "warning" | "critical";
 
@@ -30,7 +30,7 @@ function describe(assessment: Assessment): { severity: Severity; title: string; 
     reducedSince && `eGFR below 60 since ${reducedSince}`,
     albuminuriaSince && `UACR 30 mg/g or more since ${albuminuriaSince}`,
   ].filter(Boolean).join("; ");
-  const referral = stage === "G4" || stage === "G5" || albuminuria === "A3" ? " Consider referral to nephrology." : "";
+  const referral = referralIndicated(assessment) ? " Consider referral to nephrology." : "";
   return {
     severity: SEVERITY[risk],
     title: `Chronic kidney disease ${category}: ${risk} risk`,
@@ -64,6 +64,14 @@ export function StageSummary({ assessment }: { assessment: Assessment | null }) 
       <div>
         <h2>{title}</h2>
         <p>{text}</p>
+        <details>
+          <summary>How this was decided</summary>
+          <ul>
+            {explain(assessment).map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+        </details>
       </div>
     </section>
   );

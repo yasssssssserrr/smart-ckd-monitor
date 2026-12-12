@@ -78,6 +78,10 @@ curl -X POST http://localhost:8081/cds-services/ckd-egfr \
 
 With `CKD_CDS_VERIFY_JWT=true`, every POST to `/cds-services/*` needs a bearer JWT from a configured EHR (CDS Hooks 2.0): signed with RS256/384/512 or ES256/384 against the keys in that EHR's configured JWKS (cached, never taken from the token's `jku`), `aud` equal to the URL of the endpoint called, unexpired, with `iat` and a `jti` that was not used before. Anything else gets `401` with the reason; discovery and CORS preflight stay open. The service refuses to start with verification on and no issuer or base URL.
 
+## How a result is explained
+
+The CDS card and the app list how each result was reached: the Observations used (id, LOINC code, value as reported), the category bounds, how many days each marker has lasted against the 90 CKD needs, the heat map cell, and the referral rule if it applies. Lower bounds such as "> 60", MDRD codes and mg/mmol conversions are flagged. The lines are fixed rules, not generated text, and `shared/kdigo-stages.json` holds the same expected lines for the service and the app.
+
 ## Deploy a demo
 
 The service runs on Azure Container Apps (scaled to zero when idle, one replica at most) and the app on GitHub Pages. It is a demo for synthetic data: the endpoint is public and JWT verification stays off.

@@ -13,6 +13,8 @@ import {
   type Albuminuria,
   type Reading,
   type Stage,
+  explain,
+  referralIndicated,
 } from "./ckd";
 
 const reading = (value: number, date: string): Reading => ({ value, date });
@@ -110,5 +112,15 @@ describe("assess", () => {
   it("treats a normal latest UACR as no marker", () => {
     const assessment = assess([reading(85, "2026-04-01")], [reading(45, "2025-01-01"), reading(12, "2026-04-01")]);
     expect(assessment).toMatchObject({ albuminuria: "A1", albuminuric: false, chronic: false });
+  });
+});
+
+describe("explain", () => {
+  it.each(fixture.decisions)("$name", ({ egfr, uacr, chronic, referral, steps }) => {
+    const readings = (pairs: (number | string)[][]) => pairs.map(([value, date]) => ({ value: value as number, date: date as string }));
+    const assessment = assess(readings(egfr), readings(uacr))!;
+    expect(assessment.chronic).toBe(chronic);
+    expect(referralIndicated(assessment)).toBe(referral);
+    expect(explain(assessment)).toEqual(steps);
   });
 });

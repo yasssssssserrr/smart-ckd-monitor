@@ -27,7 +27,7 @@ describe("toReading", () => {
   it("reads final eGFR results with all three LOINC codes", () => {
     for (const code of EGFR.codes) {
       const observation = egfr(42.5, "2026-01-15", { code: { coding: [{ system: "http://loinc.org", code }] } });
-      expect(toReading(observation)).toEqual({ value: 42.5, date: "2026-01-15" });
+      expect(toReading(observation)).toMatchObject({ value: 42.5, date: "2026-01-15" });
     }
   });
 
@@ -62,7 +62,7 @@ describe("readingsFrom", () => {
   it("skips search entries that are not Observations, such as an OperationOutcome", () => {
     const outcome = { resourceType: "OperationOutcome", issue: [{ severity: "warning", code: "informational" }] };
     const withoutCode = { resourceType: "Observation", status: "final" };
-    expect(readingsFrom([outcome, egfr(42, "2026-01-15"), withoutCode])).toEqual([
+    expect(readingsFrom([outcome, egfr(42, "2026-01-15"), withoutCode])).toMatchObject([
       { value: 42, date: "2026-01-15" },
     ]);
   });
@@ -72,8 +72,8 @@ describe("readingsFrom", () => {
       code: { coding: [{ system: "http://loinc.org", code: "9318-7" }] },
       valueQuantity: { value: 120, system: "http://unitsofmeasure.org", code: "mg/g" },
     });
-    expect(readingsFrom([uacr, egfr(42, "2026-01-15")], UACR)).toEqual([{ value: 120, date: "2026-01-15" }]);
-    expect(readingsFrom([uacr, egfr(42, "2026-01-15")], EGFR)).toEqual([{ value: 42, date: "2026-01-15" }]);
+    expect(readingsFrom([uacr, egfr(42, "2026-01-15")], UACR)).toMatchObject([{ value: 120, date: "2026-01-15" }]);
+    expect(readingsFrom([uacr, egfr(42, "2026-01-15")], EGFR)).toMatchObject([{ value: 42, date: "2026-01-15" }]);
   });
 
   it.each(fixture.albuminuriaMgPerMmol)("reads UACR $uacr mg/mmol as stage $stage", ({ uacr, stage }) => {

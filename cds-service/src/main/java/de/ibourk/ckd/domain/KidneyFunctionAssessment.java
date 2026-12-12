@@ -95,6 +95,11 @@ public record KidneyFunctionAssessment(
         return lasting(reducedSince, latestEgfr) || lasting(albuminuriaSince, latestUacr);
     }
 
+    /** eGFR below 30 or UACR above 300 mg/g. */
+    public boolean referralIndicated() {
+        return stage.compareTo(CkdStage.G4) >= 0 || albuminuria == AlbuminuriaStage.A3;
+    }
+
     public boolean albuminuriaMeasured() {
         return latestUacr != null;
     }

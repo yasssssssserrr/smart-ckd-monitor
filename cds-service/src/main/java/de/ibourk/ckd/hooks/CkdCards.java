@@ -1,9 +1,8 @@
 package de.ibourk.ckd.hooks;
 
 import ca.uhn.fhir.context.FhirContext;
-import de.ibourk.ckd.domain.AlbuminuriaStage;
+import de.ibourk.ckd.domain.AssessmentExplanation;
 import de.ibourk.ckd.domain.CkdRisk;
-import de.ibourk.ckd.domain.CkdStage;
 import de.ibourk.ckd.domain.KidneyFunctionAssessment;
 import de.ibourk.ckd.domain.RenalDosing.DrugAlert;
 import de.ibourk.ckd.domain.RenalDosing.Severity;
@@ -80,12 +79,19 @@ public final class CkdCards {
             detail.append(" Without a UACR the risk is the lowest the eGFR allows: order one to complete staging.");
             orders.add(orders.uacr());
         }
-        if (needsNephrology(assessment)) {
+        if (assessment.referralIndicated()) {
             detail.append(" Consider referral to nephrology (eGFR below 30 or UACR above 300 mg/g).");
             orders.add(orders.nephrologyReferral());
         }
+        detail.append(howDecided(assessment, truncated));
         return Optional.of(card("CKD " + category + ": " + risk.label() + " risk", indicator(risk),
                 detail.toString(), orders));
+    }
+
+    /** The rule trace as a Markdown list; CDS Hooks renders {@code detail} as Markdown. */
+    private static String howDecided(KidneyFunctionAssessment assessment, boolean truncated) {
+        return "\n\n**How this was decided**\n\n- "
+                + String.join("\n- ", AssessmentExplanation.steps(assessment, truncated));
     }
 
     /** The {@code order-select} card for a selected medication; a critical one offers to remove the draft order. */
@@ -103,10 +109,6 @@ public final class CkdCards {
         List<Suggestion> suggestions = orders.suggestions();
         return new Card(summary, indicator, detail, SOURCE, suggestions.isEmpty() ? null : suggestions,
                 suggestions.isEmpty() ? null : "any", List.of(appLink));
-    }
-
-    private static boolean needsNephrology(KidneyFunctionAssessment assessment) {
-        return assessment.stage().compareTo(CkdStage.G4) >= 0 || assessment.albuminuria() == AlbuminuriaStage.A3;
     }
 
     private static String indicator(CkdRisk risk) {

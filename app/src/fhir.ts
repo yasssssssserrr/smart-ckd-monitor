@@ -9,6 +9,7 @@ interface Coding {
 
 export interface Observation {
   resourceType: "Observation";
+  id?: string;
   status: string;
   code?: { coding?: Coding[] };
   valueQuantity?: { value?: number; comparator?: string; system?: string; code?: string };
@@ -59,10 +60,10 @@ const DAY_PRECISION = /^\d{4}-\d{2}-\d{2}/;
 export function toReading(observation: Observation, test: LabTest = EGFR): Reading | null {
   const quantity = observation.valueQuantity;
   const date = observation.effectiveDateTime;
-  const isTest = observation.code?.coding?.some((c) => c.system === LOINC && test.codes.includes(c.code ?? ""));
+  const loinc = observation.code?.coding?.find((c) => c.system === LOINC && test.codes.includes(c.code ?? ""))?.code;
   if (
     !RESULT_STATUSES.includes(observation.status) ||
-    !isTest ||
+    !loinc ||
     quantity?.system !== UCUM ||
     !Object.hasOwn(test.units, quantity.code ?? "") ||
     typeof quantity.value !== "number" ||
@@ -75,7 +76,12 @@ export function toReading(observation: Observation, test: LabTest = EGFR): Readi
     return null;
   }
   // the date as recorded, without converting time zones
-  return { value: quantity.value * test.units[quantity.code!], date: date.slice(0, 10) };
+  const reported = `${quantity.comparator ? `${quantity.comparator} ` : ""}${quantity.value} ${quantity.code}`;
+  return {
+    value: quantity.value * test.units[quantity.code!],
+    date: date.slice(0, 10),
+    source: { observationId: observation.id, loinc, reported },
+  };
 }
 
 /** Rejects dates JavaScript would roll over, such as 2026-02-30 (→ 2 March). */

@@ -4,6 +4,7 @@ import static de.ibourk.ckd.fhir.TestBundles.bundle;
 import static de.ibourk.ckd.fhir.TestBundles.egfr;
 import static de.ibourk.ckd.fhir.TestBundles.uacr;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import ca.uhn.fhir.parser.DataFormatException;
@@ -29,7 +30,7 @@ class LabObservationsTest {
     @Test
     void readsFinalEgfrResults() {
         assertThat(LabObservations.readings(bundle(egfr(42.5, "2026-01-15"), new Patient()), LabTest.EGFR))
-                .containsExactly(new Reading(42.5, LocalDate.parse("2026-01-15")));
+                .extracting(Reading::value, Reading::date).containsExactly(tuple(42.5, LocalDate.parse("2026-01-15")));
     }
 
     @Test
@@ -108,7 +109,7 @@ class LabObservationsTest {
                 .replace("2026-01-16", "2026-02-30");
 
         assertThat(LabObservations.readings(json, LabTest.EGFR))
-                .containsExactly(new Reading(40, LocalDate.parse("2026-01-15")));
+                .extracting(Reading::value, Reading::date).containsExactly(tuple(40.0, LocalDate.parse("2026-01-15")));
     }
 
     @Test
@@ -121,8 +122,8 @@ class LabObservationsTest {
     void readsUacrAndKeepsEachTestApart() {
         String json = bundle(egfr(42, "2026-01-15"), uacr(120, "2026-01-15"));
 
-        assertThat(LabObservations.readings(json, LabTest.UACR)).containsExactly(new Reading(120, LocalDate.parse("2026-01-15")));
-        assertThat(LabObservations.readings(json, LabTest.EGFR)).containsExactly(new Reading(42, LocalDate.parse("2026-01-15")));
+        assertThat(LabObservations.readings(json, LabTest.UACR)).extracting(Reading::value, Reading::date).containsExactly(tuple(120.0, LocalDate.parse("2026-01-15")));
+        assertThat(LabObservations.readings(json, LabTest.EGFR)).extracting(Reading::value, Reading::date).containsExactly(tuple(42.0, LocalDate.parse("2026-01-15")));
     }
 
     /** The same cases the app's TypeScript tests use. */
