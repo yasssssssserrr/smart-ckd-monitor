@@ -22,6 +22,7 @@ The card in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org), with a sugge
 ## Live demo (synthetic data only)
 
 - **CDS service:** <https://ckd-cds.yellowdune-f36c19a1.swedencentral.azurecontainerapps.io/cds-services>. Add this discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). After an idle period the first call waits for the container to start.
+- **CDS service on AWS Lambda:** <https://pv3rrcznjjvg442f5p36ldlniu0ikydu.lambda-url.eu-north-1.on.aws/cds-services>. The same image with the Lambda Web Adapter; the first call after an idle period takes about 10 seconds. How it was built: [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
 - **App:** [launch it from the SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=https%3A%2F%2Fyasssssssserrr.github.io%2Fsmart-ckd-monitor%2Flaunch.html).
 
 ## Run it with Docker
@@ -93,6 +94,8 @@ az login
 4. Add the printed discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). The first call after an idle period is slow while the container starts.
 
 To remove it all: `az group delete --name ckd-demo`.
+
+The same service also runs on AWS Lambda; the steps are in [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
 
 ## Tests
 

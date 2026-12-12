@@ -1,0 +1,17 @@
+# AWS Lambda variant of the CDS service image. Build from the repository root:
+#   docker build --platform linux/amd64 --provenance=false -f cds-service/Dockerfile.lambda .
+# The Lambda Web Adapter forwards Lambda function URL requests to the Spring Boot port.
+FROM eclipse-temurin:17-jdk-noble AS build
+WORKDIR /src
+COPY cds-service/ .
+# the tests run in CI; they read ../shared, which is outside this image
+RUN ./mvnw -B -q package -DskipTests
+
+FROM eclipse-temurin:17-jre-noble
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter
+COPY --from=build /src/target/ckd-cds-service-0.1.0.jar /app/app.jar
+ENV AWS_LWA_PORT=8081 \
+    AWS_LWA_READINESS_CHECK_PATH=/cds-services \
+    AWS_LWA_ASYNC_INIT=true \
+    JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k"
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
