@@ -54,7 +54,7 @@ The workflow [deploy-aws.yml](../.github/workflows/deploy-aws.yml) rebuilds the 
 One-time setup in AWS:
 
 1. Create the OIDC provider `https://token.actions.githubusercontent.com` with the audience `sts.amazonaws.com`.
-2. Create a role whose trust policy allows `sts:AssumeRoleWithWebIdentity` from that provider only when `aud` is `sts.amazonaws.com` and `sub` is `repo:yasssssssserrr/smart-ckd-monitor:ref:refs/heads/main`. Other branches, forks and pull requests cannot assume it.
+2. Create a role whose trust policy allows `sts:AssumeRoleWithWebIdentity` from that provider only when `aud` is `sts.amazonaws.com` and `sub` is `repo:yasssssssserrr@66909542/smart-ckd-monitor@1484027866:ref:refs/heads/main`. Other branches, forks and pull requests cannot assume it. This repository issues tokens with the immutable subject, which carries the numeric owner and repository IDs; check yours with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`, or the role cannot be assumed.
 3. Give the role only what the workflow does: `ecr:GetAuthorizationToken`; the ECR push actions on the `ckd-cds` repository; `lambda:UpdateFunctionCode`, `lambda:GetFunction` and `lambda:GetFunctionConfiguration` on the `ckd-cds` function.
 4. Set two repository variables (Settings → Secrets and variables → Actions → Variables): `AWS_ROLE_ARN` (the role) and `AWS_CDS_URL` (the function's discovery URL, used by the smoke test).
 
