@@ -47,7 +47,20 @@ aws iam detach-role-policy --role-name ckd-cds-lambda --policy-arn arn:aws:iam::
 aws iam delete-role --role-name ckd-cds-lambda
 ```
 
+## Deploy from GitHub Actions (OIDC)
+
+The workflow [deploy-aws.yml](../.github/workflows/deploy-aws.yml) rebuilds the image, pushes it to ECR tagged with the commit and updates the function. It runs by hand from the Actions tab and signs in with GitHub OIDC, so no AWS keys are stored.
+
+One-time setup in AWS:
+
+1. Create the OIDC provider `https://token.actions.githubusercontent.com` with the audience `sts.amazonaws.com`.
+2. Create a role whose trust policy allows `sts:AssumeRoleWithWebIdentity` from that provider only when `aud` is `sts.amazonaws.com` and `sub` is `repo:yasssssssserrr/smart-ckd-monitor:ref:refs/heads/main`. Other branches, forks and pull requests cannot assume it.
+3. Give the role only what the workflow does: `ecr:GetAuthorizationToken`; the ECR push actions on the `ckd-cds` repository; `lambda:UpdateFunctionCode`, `lambda:GetFunction` and `lambda:GetFunctionConfiguration` on the `ckd-cds` function.
+4. Set two repository variables (Settings → Secrets and variables → Actions → Variables): `AWS_ROLE_ARN` (the role) and `AWS_CDS_URL` (the function's discovery URL, used by the smoke test).
+
+The smoke test fails the run if `/cds-services` does not list `ckd-egfr`.
+
 ## Not covered
 
-- A GitHub Actions deploy with OIDC. The steps above were run by hand.
-- A full CDS Hooks card round trip from the sandbox; only the discovery call was tested.
+- A full CDS Hooks card round trip from the sandbox; only the discovery call is tested.
+- Automatic deploys on push. The workflow is manual on purpose, so a commit cannot change the public demo by itself.
