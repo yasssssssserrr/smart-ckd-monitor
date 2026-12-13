@@ -1,6 +1,6 @@
 # Deploy the CDS service to AWS Lambda
 
-A second demo deployment next to Azure. The Lambda function runs the same Spring Boot jar in a container image, with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) in front of port 8081. It is a demo for synthetic data: the function URL is public and JWT verification stays off.
+The live demo of the CDS service. The Lambda function runs the same Spring Boot jar in a container image, with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) in front of port 8081. It is a demo for synthetic data: the function URL is public and JWT verification stays off.
 
 Region: `eu-north-1` (use the region your AWS project is set up in). Replace `<account-id>` with your 12-digit account ID.
 

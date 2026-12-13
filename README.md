@@ -21,8 +21,7 @@ The card in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org), with a sugge
 
 ## Live demo (synthetic data only)
 
-- **CDS service:** <https://ckd-cds.yellowdune-f36c19a1.swedencentral.azurecontainerapps.io/cds-services>. Add this discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). After an idle period the first call waits for the container to start.
-- **CDS service on AWS Lambda:** <https://pv3rrcznjjvg442f5p36ldlniu0ikydu.lambda-url.eu-north-1.on.aws/cds-services>. The same image with the Lambda Web Adapter; the first call after an idle period takes about 10 seconds. How it was built: [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
+- **CDS service:** <https://pv3rrcznjjvg442f5p36ldlniu0ikydu.lambda-url.eu-north-1.on.aws/cds-services>. Add this discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). It runs on AWS Lambda, so the first call after an idle period takes about 10 seconds.
 - **App:** [launch it from the SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=https%3A%2F%2Fyasssssssserrr.github.io%2Fsmart-ckd-monitor%2Flaunch.html).
 
 ## Run it with Docker
@@ -84,22 +83,13 @@ The CDS card and the app list how each result was reached: the Observations used
 
 ## Deploy a demo
 
-The service runs on Azure Container Apps (scaled to zero when idle, one replica at most) and the app on GitHub Pages. It is a demo for synthetic data: the endpoint is public and JWT verification stays off.
+The service runs on AWS Lambda and the app on GitHub Pages. It is a demo for synthetic data: the endpoint is public and JWT verification stays off.
 
-1. Once: in the repository settings, set *Pages → Source* to *GitHub Actions*.
-2. Run the *Publish demo* workflow (Actions tab), then make the package `smart-ckd-monitor-cds` public in its package settings.
-3. In Azure, create a budget with an email alert. Then, with the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli):
+1. Once: in the repository settings, set *Pages → Source* to *GitHub Actions*. Run the *Publish demo* workflow (Actions tab) to publish the app.
+2. Once: create the AWS resources, as described in [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
+3. To update the service, run the *Deploy to AWS Lambda* workflow.
 
-```powershell
-az login
-.deployazure.ps1
-```
-
-4. Add the printed discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). The first call after an idle period is slow while the container starts.
-
-To remove it all: `az group delete --name ckd-demo`.
-
-The same service also runs on AWS Lambda; the steps are in [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
+`deploy/azure.ps1` deploys the same service to Azure Container Apps instead.
 
 ## Tests
 
