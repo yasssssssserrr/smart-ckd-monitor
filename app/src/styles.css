@@ -292,3 +292,32 @@ th {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* front page */
+.page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.choices button {
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+.choices button:hover,
+.choices button:focus-visible {
+  border-color: var(--focus);
+}
+.card-info { color: var(--info); }
+.card-warning { color: var(--warning); }
+.card-critical { color: var(--critical); }

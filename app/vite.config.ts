@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rolldownOptions: {
-      input: { main: "index.html", launch: "launch.html" },
+      input: { main: "index.html", launch: "launch.html", home: "home.html" },
     },
   },
 });

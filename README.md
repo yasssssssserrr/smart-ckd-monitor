@@ -22,7 +22,7 @@ The card in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org), with a sugge
 ## Live demo (synthetic data only)
 
 - **CDS service:** <https://pv3rrcznjjvg442f5p36ldlniu0ikydu.lambda-url.eu-north-1.on.aws/cds-services>. Add this discovery URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org). It runs on AWS Lambda, so the first call after an idle period takes about 10 seconds.
-- **App:** [launch it from the SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=https%3A%2F%2Fyasssssssserrr.github.io%2Fsmart-ckd-monitor%2Flaunch.html).
+- **Site:** <https://ckd-monitor.amplify.app> on AWS Amplify: try the service on synthetic patients, or [launch the app from the SMART launcher](https://launch.smarthealthit.org/?launch_type=provider-ehr&fhir_version=r4&launch_url=https%3A%2F%2Fckd-monitor.amplify.app%2Flaunch.html).
 
 ## Run it with Docker
 
@@ -83,9 +83,9 @@ The CDS card and the app list how each result was reached: the Observations used
 
 ## Deploy a demo
 
-The service runs on AWS Lambda and the app on GitHub Pages. It is a demo for synthetic data: the endpoint is public and JWT verification stays off.
+The service runs on AWS Lambda and the site on AWS Amplify. It is a demo for synthetic data: the endpoint is public and JWT verification stays off.
 
-1. Once: in the repository settings, set *Pages → Source* to *GitHub Actions*. Run the *Publish demo* workflow (Actions tab) to publish the app.
+1. Publish the site, from the repository root (`amplify.jsonc` holds the build settings): `aws amplifygen3 deploy -e production`.
 2. Once: create the AWS resources, as described in [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md).
 3. To update the service, run the *Deploy to AWS Lambda* workflow.
 

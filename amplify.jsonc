@@ -1,0 +1,10 @@
+{
+  "name": "ckd-monitor",
+  "deploy": {
+    "install": "npm ci --prefix app",
+    "build": "npm run build --prefix app",
+    "output_directory": "app/dist"
+  },
+  // the app itself (index.html) only works when an EHR launches it, so the bare address shows the front page
+  "routes": { "/": { "to": "/home.html" } }
+}

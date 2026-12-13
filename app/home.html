@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Flags chronic kidney disease from eGFR and UACR (KDIGO 2024) and shows how each result was decided." />
+    <title>SMART CKD Monitor</title>
+  </head>
+  <body>
+    <main class="page">
+      <h1>SMART CKD Monitor</h1>
+      <p>
+        Flags chronic kidney disease from eGFR and urine albumin (KDIGO 2024) and shows how each result was decided.
+        A SMART on FHIR app and a CDS Hooks service. Synthetic data only; not for clinical use.
+      </p>
+
+      <h2>Try the decision service</h2>
+      <p>
+        Pick a synthetic patient. The results are sent to the live CDS Hooks service on AWS Lambda, and its card is shown
+        below. After an idle period the first answer takes about 10 seconds.
+      </p>
+      <div id="patients" class="choices"></div>
+      <div id="card" aria-live="polite"></div>
+
+      <h2>Open the app</h2>
+      <p>
+        <a id="launch">Launch it from the SMART launcher</a>, choose a patient and press <em>Launch</em>. Patient
+        <code>7099b4c5-6f47-4293-9690-f2afb23b9dd6</code> has chronic CKD in the sandbox data.
+      </p>
+
+      <h2>Source</h2>
+      <p><a href="https://github.com/yasssssssserrr/smart-ckd-monitor">Code, tests and architecture on GitHub</a></p>
+    </main>
+    <script type="module" src="/src/home.ts"></script>
+  </body>
+</html>

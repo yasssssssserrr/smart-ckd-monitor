@@ -29,7 +29,7 @@ Region: `eu-north-1` (use the region your AWS project is set up in). Replace `<a
    ```
 
 5. Create a role with a Lambda trust policy and the managed policy `AWSLambdaBasicExecutionRole` (logging only).
-6. Create the function from the image: 1024 MB, 30 s timeout, x86_64, and the environment variable `CKD_APP_LAUNCH_URL=https://yasssssssserrr.github.io/smart-ckd-monitor/launch.html`.
+6. Create the function from the image: 1024 MB, 30 s timeout, x86_64, and the environment variable `CKD_APP_LAUNCH_URL=https://ckd-monitor.amplify.app/launch.html`.
 7. Create a function URL with auth type `NONE`, and add two permissions for principal `*`: `lambda:InvokeFunctionUrl` (with `--function-url-auth-type NONE`) and `lambda:InvokeFunction` (with `--invoked-via-function-url`).
 8. Check it: `curl https://<function-url>/cds-services` returns the `ckd-egfr` service. Then add that URL in the [CDS Hooks sandbox](https://sandbox.cds-hooks.org).
 
