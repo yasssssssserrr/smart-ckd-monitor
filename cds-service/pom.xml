@@ -20,7 +20,7 @@
     <properties>
         <java.version>17</java.version>
         <hapi.fhir.version>9.0.1</hapi.fhir.version>
-        <nimbus.version>10.11</nimbus.version>
+        <nimbus.version>10.11.1</nimbus.version>
     </properties>
 
     <dependencies>
